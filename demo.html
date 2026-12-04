@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skyline Private Dining | Demo</title>
+<meta name="description" content="Demo experience page for testing the Kick Culture product carousel widget.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, premium hospitality booking page
+   IDEA: an evening reservation card for a rooftop dining room
+   PICTURE: layered dusk skyline scene with a lit dining room on top
+   COLOUR and TYPE: warm ivory, charcoal ink, copper accent; Marcellus titles, Manrope body
+   LAYOUT: header, hero scene, two columns (story + sticky booking card), widget bands, footer */
+:root{color-scheme:light dark;--bg:light-dark(#faf7f2,#141210);--card:light-dark(#ffffff,#1d1a17);--ink:light-dark(#1d1a17,#f3eee6);--muted:light-dark(#6b635a,#b5aca1);--line:light-dark(#e7e0d5,#332e29);--accent:#b8643c;--accent-ink:#ffffff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Marcellus,Georgia,serif;font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.demo-note{background:var(--ink);color:var(--bg);font-size:13px;text-align:center;padding:8px 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="demo-note">Demo website for testing the Kick Culture widget. The venue, menu and booking form are sample content; no booking is made.</div>
+
+<style>
+.top{border-bottom:1px solid var(--line);background:var(--card)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:68px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-family:Marcellus,serif;font-size:22px;text-decoration:none}
+.brand svg{width:30px;height:30px}
+.nav{display:flex;gap:24px;font-size:14px;font-weight:600;flex-wrap:wrap}
+.nav a{text-decoration:none;color:var(--muted)}
+.nav a:hover{color:var(--ink)}
+</style>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="12" width="7" height="17" fill="currentColor"/><rect x="12" y="4" width="8" height="25" fill="var(--accent)"/><rect x="22" y="9" width="7" height="20" fill="currentColor"/></svg>
+      Skyline Kathmandu
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="#experience">Experience</a>
+      <a href="#menu">Menu</a>
+      <a href="#shop">Shop</a>
+      <a href="#visit">Visit</a>
+    </nav>
+  </div>
+</header>
+
+<style>
+.hero{position:relative;height:clamp(280px,42vw,520px);overflow:hidden;background:#2a2230}
+.hero svg{position:absolute;inset:0;width:100%;height:100%}
+.hero-title{position:absolute;left:0;right:0;bottom:0;padding:clamp(20px,4vw,48px) 0;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.75) 70%);color:#fff}
+.hero-title p{margin:0 0 8px;font-size:14px;font-weight:600;opacity:.85}
+.hero-title h1{font-size:clamp(32px,5vw,52px);max-width:16ch}
+</style>
+<section class="hero" aria-label="The Private Dining Room on Level 21">
+  <svg viewBox="0 0 1440 520" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2d4a"/><stop offset=".55" stop-color="#c76b4a"/><stop offset="1" stop-color="#f2b880"/></linearGradient>
+      <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd9a0"/><stop offset="1" stop-color="#e59a5c"/></linearGradient>
+    </defs>
+    <rect width="1440" height="520" fill="url(#sky)"/>
+    <circle cx="330" cy="230" r="70" fill="#ffd8a8" opacity=".85"/>
+    <path d="M0 330 L160 250 L300 310 L470 220 L640 300 L820 230 L1000 300 L1200 210 L1440 290 V520 H0Z" fill="#7d4a5a" opacity=".55"/>
+    <path d="M0 380 L220 300 L400 360 L600 290 L780 350 L980 280 L1180 350 L1440 300 V520 H0Z" fill="#5a3546" opacity=".7"/>
+    <g fill="#2b1f2c">
+      <rect x="40" y="360" width="90" height="160"/><rect x="140" y="320" width="70" height="200"/><rect x="220" y="380" width="110" height="140"/>
+      <rect x="980" y="350" width="80" height="170"/><rect x="1070" y="300" width="100" height="220"/><rect x="1180" y="370" width="120" height="150"/><rect x="1310" y="330" width="90" height="190"/>
+    </g>
+    <g fill="#ffcf8a" opacity=".8">
+      <rect x="160" y="340" width="10" height="14"/><rect x="180" y="370" width="10" height="14"/><rect x="1090" y="320" width="10" height="14"/><rect x="1120" y="350" width="10" height="14"/><rect x="1330" y="360" width="10" height="14"/><rect x="60" y="390" width="10" height="14"/>
+    </g>
+    <g transform="translate(330 0)"><rect x="420" y="110" width="520" height="410" fill="#241a24"/>
+    <rect x="440" y="130" width="480" height="150" rx="4" fill="url(#glass)"/>
+    <g stroke="#241a24" stroke-width="6"><line x1="600" y1="130" x2="600" y2="280"/><line x1="760" y1="130" x2="760" y2="280"/></g>
+    <g fill="#3a2a30"><rect x="500" y="230" width="360" height="10" rx="3"/><rect x="520" y="240" width="8" height="40"/><rect x="832" y="240" width="8" height="40"/></g>
+    <g fill="#fff3dc"><circle cx="560" cy="222" r="6"/><circle cx="680" cy="222" r="6"/><circle cx="800" cy="222" r="6"/></g>
+    <g fill="#ffe6b8" opacity=".7"><rect x="460" y="320" width="40" height="30"/><rect x="540" y="320" width="40" height="30"/><rect x="780" y="320" width="40" height="30"/><rect x="860" y="320" width="40" height="30"/><rect x="460" y="390" width="40" height="30"/><rect x="620" y="390" width="40" height="30"/><rect x="860" y="390" width="40" height="30"/></g>
+    <rect x="410" y="100" width="540" height="12" fill="#3d2c39"/></g>
+  </svg>
+  <div class="hero-title">
+    <div class="wrap">
+      <p>Skyline Kathmandu · Level 21</p>
+      <h1>The Private Dining Room, Lunch at Skyline</h1>
+    </div>
+  </div>
+</section>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:clamp(24px,4vw,56px);padding:clamp(28px,4vw,56px) 0;align-items:start}
+.facts{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 24px;padding:0;list-style:none}
+.facts li{border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600;background:var(--card);white-space:nowrap}
+.story h2{font-size:32px;margin:0 0 12px}
+.story p{max-width:68ch;color:var(--ink)}
+.story .muted{color:var(--muted)}
+.menu{margin:32px 0 0;border-top:1px solid var(--line)}
+.menu div{display:flex;justify-content:space-between;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
+.menu dt{font-weight:600}.menu dd{margin:0;color:var(--muted);text-align:right}
+.side-shop{margin-top:40px;border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
+.side-shop p{margin:0;padding:16px 20px 0;font-size:14px;color:var(--muted)}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="wrap">
+  <div class="main">
+    <article class="story" id="experience">
+      <ul class="facts">
+        <li>Lunch · 12:00–15:00</li>
+        <li>Groups of 6–14</li>
+        <li>From NPR 4,500 per guest</li>
+        <li>Durbar Marg, Kathmandu</li>
+      </ul>
+      <h2>A quiet room above the city</h2>
+      <p>Our private dining room sits on the 21st floor with floor-to-ceiling windows facing the Kathmandu valley. On a clear day you can see the Himalaya from your table. It's a calm space for birthdays, team lunches and family celebrations, with a dedicated host for your group.</p>
+      <p class="muted">The set lunch has three courses built around seasonal Nepali produce, with vegetarian and vegan versions of every dish. Tell us about allergies when you book and the kitchen will adapt the menu.</p>
+
+      <dl class="menu" id="menu" aria-label="Sample menu">
+        <div><dt>Timur-cured trout, radish, mustard greens</dt><dd>Starter</dd></div>
+        <div><dt>Slow-cooked goat sekuwa, beaten rice, gundruk broth</dt><dd>Main</dd></div>
+        <div><dt>Wild mushroom momo, sesame-tomato achar</dt><dd>Vegetarian main</dd></div>
+        <div><dt>Juju dhau, cardamom, honey brittle</dt><dd>Dessert</dd></div>
+      </dl>
+
+      <!-- Widget test 2: narrow column placement -->
+      <section class="side-shop" aria-label="Narrow widget test">
+        <p>Widget test: narrow column placement</p>
+        <div data-kc-carousel
+             data-collection="new-arrivals"
+             data-heading="New Arrivals"
+             data-count="6"
+             data-new-tab="true"
+             data-accent="#b8643c"></div>
+      </section>
+    </article>
+
+<style>
+.book{position:sticky;top:24px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,.06)}
+.book h2{font-size:26px;margin:0 0 4px}
+.book .price{margin:0 0 20px;color:var(--muted);font-size:14px}
+.field{display:flex;flex-direction:column;gap:6px;margin:0 0 16px}
+.field label{font-size:13px;font-weight:700}
+.field input,.field select{font:inherit;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+.field input:focus-visible,.field select:focus-visible,.slots button:focus-visible,.cta:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.slots button{font:inherit;font-size:14px;font-weight:600;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);cursor:pointer}
+.slots button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cta{width:100%;font:inherit;font-weight:700;min-height:48px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);cursor:pointer;margin-top:8px}
+.cta:hover{filter:brightness(1.05)}
+.msg{margin:14px 0 0;font-size:14px;padding:12px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.msg[hidden]{display:none}
+@media(max-width:900px){.book{position:static}}
+</style>
+    <aside class="book" aria-label="Book this experience">
+      <h2>Book this experience</h2>
+      <p class="price">NPR 4,500 per guest · Deposit not required</p>
+      <form id="bookForm" novalidate>
+        <div class="field">
+          <label for="date">Date</label>
+          <input id="date" type="date" required>
+        </div>
+        <div class="field">
+          <label for="party">Party size</label>
+          <select id="party">
+            <option>6 guests</option><option>8 guests</option><option>10 guests</option><option>12 guests</option><option>14 guests</option>
+          </select>
+        </div>
+        <div class="field">
+          <label id="timeLabel">Time</label>
+          <div class="slots" role="group" aria-labelledby="timeLabel">
+            <button type="button" aria-pressed="false">12:00</button>
+            <button type="button" aria-pressed="true">12:30</button>
+            <button type="button" aria-pressed="false">13:00</button>
+            <button type="button" aria-pressed="false">13:30</button>
+            <button type="button" aria-pressed="false">14:00</button>
+            <button type="button" aria-pressed="false">14:30</button>
+          </div>
+        </div>
+        <button class="cta" type="submit">Request to book</button>
+        <p class="msg" id="msg" role="status" hidden></p>
+      </form>
+    </aside>
+  </div>
+</div>
+
+<!-- Widget test 1: full-width band -->
+<style>
+.shop-band{background:var(--card);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.shop-intro{padding-top:clamp(28px,4vw,48px)}
+.shop-intro p{margin:0;font-size:14px;color:var(--muted)}
+</style>
+<section class="shop-band" id="shop" aria-label="Full-width widget test">
+  <div class="wrap shop-intro"><p>Widget test: full-width placement. Products, cart and checkout come from the Kick Culture store.</p></div>
+  <div data-kc-carousel
+       data-collection="best-sellers"
+       data-heading="Walk in style: Kick Culture Best Sellers"
+       data-count="8"
+       data-view-all="https://kick-culture-0ywrgyzr.myshopify.com/collections/best-sellers"
+       data-new-tab="true"></div>
+</section>
+
+<style>
+.visit{padding-block:clamp(28px,4vw,56px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.visit h3{font-size:20px;margin:0 0 8px}
+.visit p{margin:0;color:var(--muted);font-size:15px}
+@media(max-width:700px){.visit{grid-template-columns:minmax(0,1fr)}}
+footer{border-top:1px solid var(--line);padding:24px 0;font-size:13px;color:var(--muted)}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+</style>
+<div class="wrap visit" id="visit">
+  <div><h3>Getting here</h3><p>Level 21, Skyline Tower, Durbar Marg, Kathmandu. Lift access from the main lobby.</p></div>
+  <div><h3>Good to know</h3><p>Smart casual dress. Children welcome. Wheelchair accessible.</p></div>
+  <div><h3>Changes</h3><p>Change or cancel up to 48 hours before your booking at no cost.</p></div>
+</div>
+<footer>
+  <div class="wrap">
+    <span>Skyline Kathmandu is a fictional venue used for testing.</span>
+    <span>Widget by Kick Culture</span>
+  </div>
+</footer>
+
+<!-- Kick Culture widget: loaded once, at the end of the page -->
+<script src="https://pramodmaharjan.github.io/kc-widgets/kc-carousel.js" defer></script>
+
+<script>
+{
+  // Default the date picker to tomorrow (local date)
+  const d = new Date(); d.setDate(d.getDate() + 1);
+  const pad = n => String(n).padStart(2, '0');
+  const dateInput = document.getElementById('date');
+  dateInput.value = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  dateInput.min = dateInput.value;
+
+  // Time slot buttons
+  const slots = document.querySelectorAll('.slots button');
+  slots.forEach(btn => btn.addEventListener('click', () => {
+    slots.forEach(b => b.setAttribute('aria-pressed', 'false'));
+    btn.setAttribute('aria-pressed', 'true');
+  }));
+
+  // Demo booking: show a message, send nothing
+  document.getElementById('bookForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const time = document.querySelector('.slots button[aria-pressed=true]')?.textContent || '';
+    const party = document.getElementById('party').value;
+    const msg = document.getElementById('msg');
+    msg.textContent = 'Demo only: ' + party + ' on ' + dateInput.value + ' at ' + time + '. No booking was made.';
+    msg.hidden = false;
+  });
+}
+</script>
+</body>
+</html>

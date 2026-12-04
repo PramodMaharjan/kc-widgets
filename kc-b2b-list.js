@@ -39,7 +39,7 @@
     storefrontApi: CONFIG.store + '/api/' + CONFIG.apiVersion + '/graphql.json'
   };
 
-  var KEYS = { session: 'kcb_session', pkce: 'kcb_pkce', cart: 'kcb_cart' };
+  var KEYS = { session: 'kcb_session', pkce: 'kcb_pkce', cart: 'kcb_cart', idToken: 'kcb_id_token' };
 
   // ------------------------------------------------------------------
   // 2. Small helpers
@@ -139,11 +139,13 @@
 
   function logout() {
     var s = session();
+    var idToken = (s && s.idToken) || store(KEYS.idToken);
     store(KEYS.session, null);
     store(KEYS.cart, null);
-    if (s && s.idToken) {
+    store(KEYS.idToken, null);
+    if (idToken) {
       location.href = ENDPOINTS.logout + '?' + new URLSearchParams({
-        id_token_hint: s.idToken,
+        id_token_hint: idToken,
         post_logout_redirect_uri: pageUrl()
       }).toString();
     } else {
@@ -179,13 +181,18 @@
       return r.json();
     }).then(function (t) {
       tokens = t;
+      store(KEYS.idToken, tokens.id_token || null); // lets the buyer sign out even if the company check fails
       // b) Find the buyer's company location
       return customerApi(tokens.access_token,
-        '{ customer { emailAddress { emailAddress } companyContacts(first: 5) { nodes { company { name locations(first: 5) { nodes { id name } } } } } } }');
+        '{ customer { emailAddress { emailAddress } companyContacts(first: 5) { nodes { company { name locations(first: 5) { nodes { id name } } } locations(first: 5) { nodes { id name } } } } } }');
     }).then(function (data) {
-      var contact = data.customer.companyContacts.nodes[0];
-      var location0 = contact && contact.company.locations.nodes[0];
-      if (!location0) throw new Error('This account is not linked to a business (B2B) company.');
+      var email = data.customer.emailAddress ? data.customer.emailAddress.emailAddress : 'unknown email';
+      var contacts = data.customer.companyContacts.nodes;
+      var contact = contacts[0];
+      // Locations the buyer has a role in: from the company, or from the contact itself
+      var location0 = contact && (contact.company.locations.nodes[0] || contact.locations.nodes[0]);
+      if (!contact) throw new Error('Logged in as ' + email + ', but this account is not a contact of any B2B company. Log out and sign in with the buyer email linked to the company.');
+      if (!location0) throw new Error('Logged in as ' + email + ' (' + contact.company.name + '), but no company location with a role was found for this buyer.');
 
       // c) Get a Storefront customer token for wholesale prices and carts
       return customerApi(tokens.access_token,
@@ -465,7 +472,16 @@
       if (e.target.hasAttribute('data-logout')) logout();
     };
 
-    if (loginError) alertInline(el.querySelector('.kcb-head'), 'Login problem: ' + loginError);
+    if (loginError) {
+      var head = el.querySelector('.kcb-head');
+      alertInline(head, 'Login problem: ' + loginError);
+      var retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'kcb-link-btn';
+      retry.textContent = 'Sign in with a different email';
+      retry.onclick = logout;
+      head.appendChild(retry);
+    }
     var grid = el.querySelector('.kcb-grid');
 
     // Always load retail prices; when logged in, also load wholesale prices

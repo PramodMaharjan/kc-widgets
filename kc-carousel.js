@@ -25,7 +25,7 @@
   // Root store settings: change these in one place
   // ------------------------------------------------------------------
   var ROOT_STORE = 'https://kick-culture-0ywrgyzr.myshopify.com';
-  var PUBLIC_TOKEN = 'af205616bd45427a5df5f3a447dc735f3'; // Headless channel public token (leave as is to run without one)
+  var PUBLIC_TOKEN = 'f205616bd45427a5df5f3a447dc735f3'; // Headless channel public token (leave as is to run without one)
 
   // Texts used in the quick-view popup (shared by all carousels on a page)
   var TEXT = {

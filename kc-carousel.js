@@ -17,7 +17,7 @@
   // Root store settings: change these in one place
   // ------------------------------------------------------------------
   var ROOT_STORE = 'https://kick-culture-0ywrgyzr.myshopify.com';
-  var PUBLIC_TOKEN = 'YOUR_HEADLESS_PUBLIC_TOKEN'; // from the Headless sales channel (public token only)
+  var PUBLIC_TOKEN = 'f205616bd45427a5df5f3a447dc735f3'; // from the Headless sales channel (public token only)
 
   // ------------------------------------------------------------------
   // Load Shopify Storefront Web Components once per page

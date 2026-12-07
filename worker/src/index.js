@@ -36,10 +36,17 @@ const CREATE_DRAFT_ORDER = `mutation ($input: DraftOrderInput!) {
 
 const COMPLETE_DRAFT_ORDER = `mutation ($id: ID!) {
   draftOrderComplete(id: $id) {
-    draftOrder { order { name } totalPriceSet { shopMoney { amount currencyCode } } }
+    draftOrder { name status totalPriceSet { shopMoney { amount currencyCode } } }
     userErrors { field message }
   }
 }`;
+
+const DELETE_DRAFT_ORDER = `mutation ($id: ID!) {
+  draftOrderDelete(input: { id: $id }) { deletedId userErrors { field message } }
+}`;
+
+// The real order number (#1001). Needs the read_orders scope; without it we show the draft number.
+const ORDER_NUMBER = `query ($id: ID!) { draftOrder(id: $id) { order { name } } }`;
 
 // An error whose message is safe to show to the visitor
 class VisitorError extends Error {
@@ -178,13 +185,29 @@ async function checkout(siteKey, site, request, env) {
 
   const created = await shopify(env, CREATE_DRAFT_ORDER, { input });
   checkUserErrors('create', created.draftOrderCreate.userErrors);
+  const draftId = created.draftOrderCreate.draftOrder.id;
 
-  const completed = await shopify(env, COMPLETE_DRAFT_ORDER, { id: created.draftOrderCreate.draftOrder.id });
-  checkUserErrors('complete', completed.draftOrderComplete.userErrors);
+  // Complete it. If that fails, delete the draft so failed attempts don't pile up.
+  let draft;
+  try {
+    const completed = await shopify(env, COMPLETE_DRAFT_ORDER, { id: draftId });
+    checkUserErrors('complete', completed.draftOrderComplete.userErrors);
+    draft = completed.draftOrderComplete.draftOrder;
+    if (draft?.status !== 'COMPLETED') throw new Error(`draft order complete: status ${draft?.status}`);
+  } catch (err) {
+    await shopify(env, DELETE_DRAFT_ORDER, { id: draftId }).catch((e) => console.error(`draft order delete: ${e.message}`));
+    throw err;
+  }
 
-  const draft = completed.draftOrderComplete.draftOrder;
+  // The order now exists. From here on, never report a failure (the visitor might order twice).
+  let orderNumber = draft.name;
+  try {
+    orderNumber = (await shopify(env, ORDER_NUMBER, { id: draftId })).draftOrder.order.name;
+  } catch (err) {
+    console.error(`order number (showing draft ${draft.name}): ${err.message}`);
+  }
   return {
-    orderNumber: draft.order.name,
+    orderNumber,
     total: draft.totalPriceSet.shopMoney.amount,
     currency: draft.totalPriceSet.shopMoney.currencyCode
   };

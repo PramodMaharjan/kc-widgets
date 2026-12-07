@@ -1,18 +1,23 @@
-# kc-widgets: Cloudflare Worker for the company product list
+# kc-widgets: Cloudflare Worker for the company product list and checkout
 
 Returns Kick Culture items with each partner company's B2B prices, so `kc-company-list.js`
-can show them on the partner's website without a login.
+can show them on the partner's website without a login, and places checkout orders for the
+company (unpaid, on its payment terms).
 
-    GET /products?site=everest
+    GET  /products?site=everest
+    POST /checkout?site=everest
 
 ## 1. Shopify app (Dev Dashboard)
 
 1. Open https://dev.shopify.com and check that **Kick Culture** is listed under **Dev stores**.
    If it isn't, the token request below fails with `shop_not_permitted`.
 2. **Apps → Create app**, e.g. "KC Widget API".
-3. In the app's version, select the access scopes **`read_products`** and **`read_publications`**
-   (needed to check which products are in each company's catalog), leave "Allowed redirection URL(s)"
-   empty, and release the version. When you add a scope later, approve it again on the store.
+3. In the app's version, select these access scopes, leave "Allowed redirection URL(s)" empty,
+   and release the version. When you add a scope later, approve it again on the store.
+   - `read_products`        products, prices and collections
+   - `read_publications`    which products are in each company's catalog
+   - `write_draft_orders`   checkout: create the order as a draft and complete it
+   - `write_payment_terms`  checkout: create it unpaid on the company's payment terms
 4. Install the app on Kick Culture.
 5. **Settings → Credentials**: copy the **Client ID** and **Client secret**.
 

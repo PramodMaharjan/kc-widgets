@@ -34,7 +34,7 @@ export default {
     try {
       return json(await getProducts(siteKey, site, env), 200, headers);
     } catch (err) {
-      console.error(err);
+      console.error(`products ${siteKey}: ${err.message}`);
       return json({ error: 'Items could not be loaded. Please try again.' }, 500, headers);
     }
   }

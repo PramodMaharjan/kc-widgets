@@ -8,12 +8,12 @@
  *   <div data-kc-list data-site="everest" data-heading="Shop Kick Culture"></div>
  *   <script src="https://pramodmaharjan.github.io/kc-widgets/kc-company-list.js" defer></script>
  *
- * Optional: data-api="https://kc-api.<account>.workers.dev" (defaults to API_URL below)
+ * Optional: data-api="https://..." to use a different Worker (defaults to API_URL below)
  */
 (() => {
   'use strict';
 
-  const API_URL = 'https://kc-api.REPLACE-ME.workers.dev'; // set after deploying the Worker
+  const API_URL = 'https://kc-widgets.pramodmaharjan-online.workers.dev';
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 

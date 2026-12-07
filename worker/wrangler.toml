@@ -1,5 +1,6 @@
 name = "kc-widgets"
 main = "src/index.js"
+workers_dev = true
 compatibility_date = "2026-11-01"
 
 [vars]

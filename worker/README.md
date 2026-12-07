@@ -1,4 +1,4 @@
-# kc-api: Cloudflare Worker for the company product list
+# kc-widgets: Cloudflare Worker for the company product list
 
 Returns Kick Culture items with each partner company's B2B prices, so `kc-company-list.js`
 can show them on the partner's website without a login.
@@ -21,14 +21,15 @@ can show them on the partner's website without a login.
 2. **Workers & Pages → Create → Import a repository** → `PramodMaharjan/kc-widgets`.
    - Root directory: `worker`
    - Deploy command: `npx wrangler deploy`
+   - Worker name must be `kc-widgets` (matches `wrangler.toml`)
    Every push to the repo then deploys automatically.
 3. Worker → **Settings → Variables and secrets**, add two **secrets**:
    - `SHOPIFY_CLIENT_ID`
    - `SHOPIFY_CLIENT_SECRET`
-4. Note the Worker address, e.g. `https://kc-api.<account>.workers.dev`, and set it as
+4. Note the Worker address, e.g. `https://kc-widgets.pramodmaharjan-online.workers.dev`, and set it as
    `API_URL` at the top of `kc-company-list.js` (or use `data-api="…"` on the snippet).
 
-Test: open `https://kc-api.<account>.workers.dev/products?site=everest` in a browser.
+Test: open `https://kc-widgets.pramodmaharjan-online.workers.dev/products?site=everest` in a browser.
 It answers "This website is not allowed…" (no allowed Origin from the address bar), which
 shows the Worker is running. The demo page `company-demo.html` shows the real list.
 

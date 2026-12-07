@@ -1,0 +1,56 @@
+# kc-api: Cloudflare Worker for the company product list
+
+Returns Kick Culture items with each partner company's B2B prices, so `kc-company-list.js`
+can show them on the partner's website without a login.
+
+    GET /products?site=everest
+
+## 1. Shopify app (Dev Dashboard)
+
+1. Open https://dev.shopify.com and check that **Kick Culture** is listed under **Dev stores**.
+   If it isn't, the token request below fails with `shop_not_permitted`.
+2. **Apps → Create app**, e.g. "KC Widget API".
+3. In the app's version, select the access scope **`read_products`** and release the version.
+   (If the Worker's logs later show "access denied" for `publishedInContext`, also add `read_publications`.)
+4. Install the app on Kick Culture.
+5. **Settings → Credentials**: copy the **Client ID** and **Client secret**.
+
+## 2. Cloudflare Worker
+
+1. Create a free Cloudflare account.
+2. **Workers & Pages → Create → Import a repository** → `PramodMaharjan/kc-widgets`.
+   - Root directory: `worker`
+   - Deploy command: `npx wrangler deploy`
+   Every push to the repo then deploys automatically.
+3. Worker → **Settings → Variables and secrets**, add two **secrets**:
+   - `SHOPIFY_CLIENT_ID`
+   - `SHOPIFY_CLIENT_SECRET`
+4. Note the Worker address, e.g. `https://kc-api.<account>.workers.dev`, and set it as
+   `API_URL` at the top of `kc-company-list.js` (or use `data-api="…"` on the snippet).
+
+Test: open `https://kc-api.<account>.workers.dev/products?site=everest` in a browser.
+It answers "This website is not allowed…" (no allowed Origin from the address bar), which
+shows the Worker is running. The demo page `company-demo.html` shows the real list.
+
+## 3. Adding a partner site
+
+Edit `src/sites.js`:
+
+```js
+everest: {
+  name: 'Everest Footwear Store',
+  origins: ['https://www.everestfootwear.com'],   // exact website address(es)
+  collection: 'best-sellers',
+  companyLocationId: 'gid://shopify/CompanyLocation/25475186853'
+}
+```
+
+Then give the partner this snippet:
+
+```html
+<div data-kc-list data-site="everest" data-heading="Shop Kick Culture"></div>
+<script src="https://pramodmaharjan.github.io/kc-widgets/kc-company-list.js" defer></script>
+```
+
+Which items and prices each company sees is set in Shopify admin, in the catalog assigned
+to its company location (or the B2B market it belongs to). Changes show within 5 minutes.

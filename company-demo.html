@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kick Culture company list test</title>
+<style>
+  body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; color: #111; background: #fafafa; }
+  .note { background: #111; color: #fff; font-size: 13px; text-align: center; padding: 8px 16px; }
+  nav { max-width: 1200px; margin: 16px auto 0; padding: 0 16px; font-size: 14px; }
+</style>
+</head>
+<body>
+  <div class="note">Test page: stands in for a partner company's website. Items and prices come from that company's B2B catalog, with no login.</div>
+  <nav>Show as: <a href="?site=everest">Everest</a> · <a href="?site=pokhara">Pokhara</a> · <a href="?site=retail">Retail</a></nav>
+
+  <div id="kc" data-kc-list data-site="everest" data-heading="Shop Kick Culture"></div>
+
+  <script>
+    // Demo only: lets this test page switch site keys. Partner sites just hard-code data-site.
+    var s = new URLSearchParams(location.search).get('site');
+    if (s) document.getElementById('kc').setAttribute('data-site', s);
+  </script>
+  <script src="kc-company-list.js" defer></script>
+</body>
+</html>

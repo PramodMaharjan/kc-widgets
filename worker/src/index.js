@@ -1,7 +1,8 @@
 /**
- * Kick Culture items API (Cloudflare Worker)
+ * Kick Culture widget API (Cloudflare Worker)
  *
- *   GET /products?site=everest  →  that site's items and prices from Shopify
+ *   GET  /products?site=everest  →  that site's items and prices from Shopify
+ *   POST /checkout?site=everest  →  places the cart as an unpaid Shopify order for the site's company
  *
  * Cloudflare settings it uses:
  *   SHOP                                        store name (wrangler.toml)
@@ -10,6 +11,8 @@
 import { SITES, COUNTRY } from './sites.js';
 
 const SHOPIFY_API = '2026-10';
+const MAX_QTY = 99;
+const MAX_LINES = 50;
 
 // Products in the site's collection, with each product's catalog visibility and price
 // for the given context (a company location, or a country for retail).
@@ -27,37 +30,68 @@ const PRODUCTS_QUERY = `query ($handle: String!, $pub: ContextualPublicationCont
   }
 }`;
 
+const CREATE_DRAFT_ORDER = `mutation ($input: DraftOrderInput!) {
+  draftOrderCreate(input: $input) { draftOrder { id } userErrors { field message } }
+}`;
+
+const COMPLETE_DRAFT_ORDER = `mutation ($id: ID!) {
+  draftOrderComplete(id: $id) {
+    draftOrder { order { name } totalPriceSet { shopMoney { amount currencyCode } } }
+    userErrors { field message }
+  }
+}`;
+
+// An error whose message is safe to show to the visitor
+class VisitorError extends Error {
+  constructor(message, status = 400) { super(message); this.status = status; }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get('Origin') || '';
-    const site = SITES[url.searchParams.get('site')];
+    const siteKey = url.searchParams.get('site') || '';
+    const site = Object.hasOwn(SITES, siteKey) ? SITES[siteKey] : null;
+    const route = `${request.method} ${url.pathname}`;
 
     // 1. Check the request
-    if (url.pathname !== '/products') return reply({ error: 'Not found.' }, 404);
-    if (!site || !Object.hasOwn(SITES, url.searchParams.get('site'))) return reply({ error: 'Unknown site.' }, 404);
+    if (!['GET /products', 'POST /checkout', 'OPTIONS /checkout'].includes(route)) return reply({ error: 'Not found.' }, 404);
+    if (!site) return reply({ error: 'Unknown site.' }, 404);
     if (!site.origins.includes(origin)) return reply({ error: 'This website is not allowed to use this widget.' }, 403);
 
-    // 2. Ask Shopify and send back the list
+    // Browsers ask permission before sending JSON with POST ("preflight")
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
+
+    // 2. Do the work and send back the answer
     try {
-      return reply(await getProducts(site, env), 200, origin);
+      const result = route === 'GET /products' ? await getProducts(site, env) : await checkout(siteKey, site, request, env);
+      return reply(result, 200, origin);
     } catch (err) {
-      console.error(`products ${url.searchParams.get('site')}: ${err.message}`);
-      return reply({ error: 'Items could not be loaded. Please try again.' }, 500, origin);
+      if (err instanceof VisitorError) return reply({ error: err.message }, err.status, origin);
+      console.error(`${route} ${siteKey}: ${err.message}`);
+      return reply({ error: 'Something went wrong. Please try again.' }, 500, origin);
     }
   }
 };
 
-// JSON reply. Item lists may only be read by the site's own website; errors by any page.
-function reply(data, status, origin = '*') {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': origin, Vary: 'Origin' }
-  });
+function cors(origin) {
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, POST',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Origin'
+  };
 }
 
+// JSON reply. Answers may only be read by the site's own website; errors by any page.
+function reply(data, status, origin = '*') {
+  return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', ...cors(origin) } });
+}
+
+// ---- GET /products ----------------------------------------------------------------
 async function getProducts(site, env) {
-  const context = site.companyLocationId ? { companyLocationId: site.companyLocationId } : { country: COUNTRY };
+  const context = site.company ? { companyLocationId: site.company.locationId } : { country: COUNTRY };
   const data = await shopify(env, PRODUCTS_QUERY, { handle: site.collection, pub: context, price: context });
   const nodes = data.collectionByIdentifier?.products.nodes;
   if (!nodes) throw new Error(`Collection "${site.collection}" not found`);
@@ -76,14 +110,91 @@ async function getProducts(site, env) {
   return {
     site: {
       name: site.name,
-      wholesale: Boolean(site.companyLocationId),
+      wholesale: Boolean(site.company),
       currency: nodes[0]?.variants.nodes[0]?.contextualPricing?.price.currencyCode || 'NPR'
     },
     products
   };
 }
 
-// Call the Shopify Admin API
+// ---- POST /checkout -----------------------------------------------------------------
+// Body: { items: [{ variantId, quantity }], name, email, phone?, notes? }
+// Prices are never taken from the browser: Shopify prices the order from the company's catalog.
+async function checkout(siteKey, site, request, env) {
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== 'object') throw new VisitorError('Invalid request.');
+
+  const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const name = text(body.name, 100);
+  const email = text(body.email, 200);
+  const phone = text(body.phone, 30);
+  const notes = text(body.notes, 1000);
+  if (!name) throw new VisitorError('Please enter your name.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new VisitorError('Please enter a valid email address.');
+
+  // Items: combine repeats, check quantities
+  if (!Array.isArray(body.items) || !body.items.length) throw new VisitorError('Your cart is empty.');
+  if (body.items.length > MAX_LINES) throw new VisitorError('Too many items in the cart.');
+  const items = new Map();
+  for (const item of body.items) {
+    const id = text(item?.variantId, 100);
+    const qty = Number(item?.quantity);
+    if (!id || !Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) throw new VisitorError('Your cart has an invalid item.');
+    items.set(id, Math.min(MAX_QTY, (items.get(id) || 0) + qty));
+  }
+
+  // Every item must be in this site's current list and in stock
+  const { products } = await getProducts(site, env);
+  const offered = new Map(products.flatMap((p) => p.variants.map((v) => [v.id, { ...v, product: p.title }])));
+  for (const id of items.keys()) {
+    const v = offered.get(id);
+    if (!v) throw new VisitorError('An item in your cart is no longer available. Please refresh the page.');
+    if (!v.available) throw new VisitorError(`${v.product} (${v.title}) is sold out. Please remove it from your cart.`);
+  }
+
+  // Create the order as a draft, then complete it as an unpaid order on the site's payment terms
+  const input = {
+    lineItems: [...items].map(([variantId, quantity]) => ({ variantId, quantity })),
+    paymentTerms: {
+      paymentTermsTemplateId: site.paymentTerms,
+      paymentSchedules: [{ issuedAt: new Date().toISOString() }]
+    },
+    customAttributes: [
+      { key: 'Ordered by', value: name },
+      { key: 'Email', value: email },
+      { key: 'Phone', value: phone || '-' },
+      { key: 'Website', value: `${site.name} (${siteKey})` }
+    ],
+    note: notes || null,
+    tags: ['kc-widget', `site-${siteKey}`]
+  };
+  if (site.company) {
+    input.purchasingEntity = {
+      purchasingCompany: { companyId: site.company.companyId, companyLocationId: site.company.locationId, companyContactId: site.company.contactId }
+    };
+  } else {
+    input.email = email;
+  }
+
+  const created = await shopify(env, CREATE_DRAFT_ORDER, { input });
+  checkUserErrors('create', created.draftOrderCreate.userErrors);
+
+  const completed = await shopify(env, COMPLETE_DRAFT_ORDER, { id: created.draftOrderCreate.draftOrder.id });
+  checkUserErrors('complete', completed.draftOrderComplete.userErrors);
+
+  const draft = completed.draftOrderComplete.draftOrder;
+  return {
+    orderNumber: draft.order.name,
+    total: draft.totalPriceSet.shopMoney.amount,
+    currency: draft.totalPriceSet.shopMoney.currencyCode
+  };
+}
+
+function checkUserErrors(step, errors) {
+  if (errors?.length) throw new Error(`draft order ${step}: ${JSON.stringify(errors)}`);
+}
+
+// ---- Shopify Admin API --------------------------------------------------------------
 async function shopify(env, query, variables) {
   const res = await fetch(`https://${env.SHOP}.myshopify.com/admin/api/${SHOPIFY_API}/graphql.json`, {
     method: 'POST',
@@ -111,6 +222,6 @@ async function getToken(env) {
   });
   const json = await res.json().catch(() => ({}));
   if (!json.access_token) throw new Error(`Shopify token (${res.status}): ${json.error_description || json.error || 'no token'}`);
-  cachedToken = { value: json.access_token, expiresAt: Date.now() + json.expires_in * 1000 };
+  cachedToken = { value: json.access_token, expiresAt: Date.now() + (json.expires_in || 3600) * 1000 };
   return cachedToken.value;
 }

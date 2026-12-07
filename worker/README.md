@@ -10,8 +10,9 @@ can show them on the partner's website without a login.
 1. Open https://dev.shopify.com and check that **Kick Culture** is listed under **Dev stores**.
    If it isn't, the token request below fails with `shop_not_permitted`.
 2. **Apps → Create app**, e.g. "KC Widget API".
-3. In the app's version, select the access scope **`read_products`** and release the version.
-   (If the Worker's logs later show "access denied" for `publishedInContext`, also add `read_publications`.)
+3. In the app's version, select the access scopes **`read_products`** and **`read_publications`**
+   (needed to check which products are in each company's catalog), leave "Allowed redirection URL(s)"
+   empty, and release the version. When you add a scope later, approve it again on the store.
 4. Install the app on Kick Culture.
 5. **Settings → Credentials**: copy the **Client ID** and **Client secret**.
 

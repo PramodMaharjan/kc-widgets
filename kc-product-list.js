@@ -20,6 +20,12 @@
   var STORE = 'https://kick-culture-0ywrgyzr.myshopify.com';
   var TOKEN = 'f205616bd45427a5df5f3a447dc735f3';
 
+  // Opening tag for our store. Each list, the popup and the cart are placed inside one,
+  // so they always use Kick Culture's store, even on another Shopify store's website.
+  function storeOpen() {
+    return '<shopify-store store-domain="' + STORE + '" public-access-token="' + TOKEN + '" country="NP" language="en">';
+  }
+
   // ---------------------------------------------------------------
   // 2. Load Shopify's Web Components library (once)
   // ---------------------------------------------------------------
@@ -36,8 +42,9 @@
   // ---------------------------------------------------------------
   function addSharedParts() {
     var html =
-      // Connection to the store
-      '<shopify-store store-domain="' + STORE + '" public-access-token="' + TOKEN + '" country="NP" language="en"></shopify-store>' +
+      // Everything sits inside our own <shopify-store>. If the host page is itself a
+      // Shopify store, it has its own <shopify-store>, and un-nested parts would read from it.
+      storeOpen() +
 
       // Size popup: empty until a "Choose size" button sends a product to it
       '<dialog id="kc-popup" class="kc-popup">' +
@@ -62,7 +69,8 @@
       '</dialog>' +
 
       // Cart (Shopify draws it)
-      '<shopify-cart id="kc-cart"></shopify-cart>';
+      '<shopify-cart id="kc-cart"></shopify-cart>' +
+      '</shopify-store>';
 
     var wrapper = document.createElement('div');
     wrapper.innerHTML = html;
@@ -80,6 +88,7 @@
     el.innerHTML =
       '<section class="kc-list">' +
         '<h2 class="kc-heading"></h2>' +
+        storeOpen() +
         '<shopify-context type="collection" handle="' + collection + '">' +
           '<template>' +
             '<div class="kc-grid">' +
@@ -100,6 +109,7 @@
           '</template>' +
           '<p shopify-loading-placeholder class="kc-loading">Loading products…</p>' +
         '</shopify-context>' +
+        '</shopify-store>' +
       '</section>';
 
     // Heading set as plain text (safe), hidden if empty

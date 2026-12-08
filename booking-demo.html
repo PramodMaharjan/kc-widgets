@@ -129,7 +129,6 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !overlay
 
 function openBooking(event) {
   booking = { event, date: today, guests: 2, time: '' };
-  if (window.KCWidget) KCWidget.clear(); // new booking: no items picked yet
   step = 1;
   overlay.hidden = false;
   draw();
@@ -208,7 +207,6 @@ function draw(error = '') {
           <div><span>Experience</span><strong>${esc(b.event.name)}</strong></div>
           <div><span>Date & time</span><strong>${prettyDate(b.date)} · ${b.time}</strong></div>
           <div><span>Guests</span><strong>${b.guests}</strong></div>
-          ${addonsLine()}
         </div>
         <label class="check"><input type="checkbox" name="policy"> I agree to the venue's booking policy *</label>
         <p class="error" role="alert">${esc(error)}</p>
@@ -227,17 +225,10 @@ function draw(error = '') {
         <h3>You're booked!</h3>
         <p>${esc(b.event.name)} · ${prettyDate(b.date)} · ${b.time} · ${b.guests} guest${b.guests > 1 ? 's' : ''}</p>
         <p>Reservation <strong>${esc(b.reservationId)}</strong></p>
-        <p id="kc-result" style="color:var(--muted);font-size:14px"></p>
         <button type="button" class="btn" id="done-btn">Done</button>
       </div>`;
     document.getElementById('done-btn').onclick = closeBooking;
   }
-}
-
-// Kick Culture items picked in the widget, for the summary
-function addonsLine() {
-  const s = window.KCWidget ? KCWidget.getSelection() : { count: 0 };
-  return s.count ? `<div><span>Kick Culture items</span><strong>${s.items.map((i) => `${i.quantity} × ${esc(i.title)} (${esc(i.size)})`).join(', ')} · ${esc(s.totalText)}</strong></div>` : '';
 }
 
 // ---- "Booking saved" (simulated) ---------------------------------------------------
@@ -248,16 +239,10 @@ function submitReservation() {
   onReservationCreated(booking);
 }
 
-// The booking platform's "reservation created" step: place the Kick Culture order (if any items were picked)
-async function onReservationCreated(b) {
-  const out = document.getElementById('kc-result');
-  if (!window.KCWidget || !KCWidget.getSelection().count) return;
-  out.textContent = 'Placing your Kick Culture order…';
-  const kc = await KCWidget.placeOrder({
-    reservationId: b.reservationId, event: b.event.id, date: b.date, time: b.time, guests: b.guests
-  });
-  out.textContent = kc.orderNumber ? `Kick Culture order ${kc.orderNumber} placed (payment later on the venue's terms).`
-    : kc.error ? `Kick Culture order could not be placed: ${kc.error}` : '';
+// The booking platform's "reservation created" step: Kick Culture order for any picked items
+// (no items picked → no order)
+function onReservationCreated(b) {
+  KCWidget.placeOrder({ reservationId: b.reservationId, event: b.event.id, date: b.date, time: b.time, guests: b.guests });
 }
 </script>
 <script src="kc-company-list.js"></script>

@@ -189,11 +189,11 @@ function draw(error = '') {
   }
 
   if (step === 2) {
-    // The Kick Culture widget: shows this event's items at the venue's prices
+    // The Kick Culture widget: shows the venue's items at its prices
     stepEl.innerHTML = `
       <h3 class="step-title">Enhance your reservation</h3>
       <div class="step step-addons">
-        <div data-kc-list data-site="everest" data-event="${esc(b.event.id)}"></div>
+        <div data-kc-list data-site="everest"></div>
       </div>
       <div class="actions"><button type="button" class="btn btn-ghost" id="skip">Skip</button><button type="button" class="btn" id="next">Continue</button></div>`;
     document.getElementById('skip').onclick = document.getElementById('next').onclick = () => { step = 3; draw(); };
@@ -242,7 +242,7 @@ function submitReservation() {
 // The booking platform's "reservation created" step: Kick Culture order for any picked items
 // (no items picked → no order)
 function onReservationCreated(b) {
-  KCWidget.placeOrder({ reservationId: b.reservationId, event: b.event.id, date: b.date, time: b.time, guests: b.guests });
+  KCWidget.placeOrder({ reservationId: b.reservationId });
 }
 </script>
 <script src="kc-company-list.js"></script>

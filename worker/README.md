@@ -55,7 +55,7 @@ everest: {
 Then give the partner this snippet:
 
 ```html
-<div data-kc-list data-site="everest" data-event="dinner"></div>
+<div data-kc-list data-site="everest"></div>
 <script src="https://pramodmaharjan.github.io/kc-widgets/kc-company-list.js" defer></script>
 ```
 

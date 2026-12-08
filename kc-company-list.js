@@ -1,15 +1,15 @@
 /*!
  * Kick Culture item list for booking flows
  *
- * Shows a partner company's items for an event (e.g. dinner) at the company's B2B prices,
+ * Shows a partner company's items at the company's B2B prices,
  * lets the guest pick sizes and quantities, and places the Shopify order after the booking.
  *
  * ON THE BOOKING PAGE
  *   <script src="https://pramodmaharjan.github.io/kc-widgets/kc-company-list.js"></script>
- *   <div data-kc-list data-site="everest" data-event="dinner"></div>
+ *   <div data-kc-list data-site="everest"></div>
  *
  *   // after the booking is saved (no items picked → no order):
- *   KCWidget.placeOrder({ reservationId, event, date, time, guests });
+ *   KCWidget.placeOrder({ reservationId });
  *   // → { orderNumber: '#1012', total, currency }  or  { skipped: true }  or  { error }
  *
  * Optional: data-accent="#a0700b" (header colour), data-api="https://..." (another Worker).
@@ -23,20 +23,18 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
   // Picks are kept outside the page, so they survive a booking pop-up redrawing its steps.
-  // One selection per site + event: Map(variantId → quantity)
+  // One selection per site: Map(variantId → quantity)
   const selections = new Map();
   let active = null; // the list shown most recently
 
-  function selectionFor(site, event) {
-    const key = `${site}|${event}`;
-    if (!selections.has(key)) selections.set(key, new Map());
-    return selections.get(key);
+  function selectionFor(site) {
+    if (!selections.has(site)) selections.set(site, new Map());
+    return selections.get(site);
   }
 
   // ---- The list ----------------------------------------------------------------------
   async function mount(el) {
     const site = el.dataset.site || '';
-    const event = el.dataset.event || '';
     const base = (el.dataset.api || API_URL).replace(/\/+$/, '');
     el.innerHTML = '<section class="kcx"><p class="kcx-note">Loading…</p></section>';
     const root = el.firstElementChild;
@@ -45,7 +43,7 @@
     // 1. Items and prices from the Worker
     let data;
     try {
-      const r = await fetch(`${base}/products?site=${encodeURIComponent(site)}&event=${encodeURIComponent(event)}`);
+      const r = await fetch(`${base}/products?site=${encodeURIComponent(site)}`);
       data = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(data.error || `Request failed (${r.status})`);
     } catch (err) {
@@ -60,7 +58,7 @@
     products.forEach((p) => p.variants.forEach((v) => variants.set(v.id, { ...v, product: p })));
 
     // 2. Earlier picks (e.g. after Back), minus anything no longer offered or sold out
-    const sel = selectionFor(site, event);
+    const sel = selectionFor(site);
     for (const id of [...sel.keys()]) if (!variants.get(id)?.available) sel.delete(id);
 
     // Size shown in each row: one already picked, else the first in stock
@@ -113,7 +111,7 @@
       root.querySelector(`[data-i="${i}"]`).outerHTML = row(products[i], i);
       root.querySelector('.kcx-footer').innerHTML = footer();
       root.querySelector(`[data-i="${i}"] ${focus}`)?.focus();
-      document.dispatchEvent(new CustomEvent('kc:selection', { detail: { site, event, ...summarize(sel, variants, money) } }));
+      document.dispatchEvent(new CustomEvent('kc:selection', { detail: { site, ...summarize(sel, variants, money) } }));
     }
 
     // 4. Size and − / +
@@ -134,7 +132,7 @@
       redrawRow(i, `[data-step="${btn.dataset.step}"]`);
     });
 
-    active = { site, event, base, variants, money, draw: () => root.isConnected && draw() };
+    active = { site, base, variants, money, draw: () => root.isConnected && draw() };
     draw();
   }
 
@@ -157,15 +155,14 @@
     // Send the picks to the Worker, which creates the Shopify order for the site's company
     async placeOrder(booking = {}) {
       if (!active) return { skipped: true, reason: 'The item list was not shown.' };
-      const event = booking.event || active.event;
-      const sel = selectionFor(active.site, event);
+      const sel = selectionFor(active.site);
       const items = [...sel].map(([variantId, quantity]) => ({ variantId, quantity }));
       if (!items.length) return { skipped: true, reason: 'No items selected.' };
       try {
         const r = await fetch(`${active.base}/checkout?site=${encodeURIComponent(active.site)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...booking, event, items }) // IDs and quantities only, never prices
+          body: JSON.stringify({ reservationId: booking.reservationId, items }) // IDs and quantities only, never prices
         });
         const res = await r.json().catch(() => ({}));
         if (!r.ok) return { error: res.error || `Request failed (${r.status})` };
@@ -180,7 +177,7 @@
     // What is picked in the list shown most recently
     getSelection() {
       if (!active) return { count: 0, total: '0.00', items: [] };
-      return { site: active.site, event: active.event, ...summarize(selectionFor(active.site, active.event), active.variants, active.money) };
+      return { site: active.site, ...summarize(selectionFor(active.site), active.variants, active.money) };
     },
 
     // Forget all picks

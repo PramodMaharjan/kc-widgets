@@ -1,9 +1,9 @@
 /**
  * Kick Culture widget API (Cloudflare Worker)
  *
- *   GET  /products?site=everest&event=dinner  →  the event's items at the site company's prices
- *   POST /checkout?site=everest               →  unpaid Shopify order for the company, once per reservation
- *        body: { reservationId, event, items: [{ variantId, quantity }] }
+ *   GET  /products?site=everest  →  the site's items at its company's prices
+ *   POST /checkout?site=everest  →  unpaid Shopify order for the company, once per reservation
+ *        body: { reservationId, items: [{ variantId, quantity }] }
  *
  * Cloudflare settings: SHOP (wrangler.toml), SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET (secrets)
  */
@@ -48,7 +48,7 @@ export default {
 
     try {
       const result = route === 'GET /products'
-        ? await getProducts(site, url.searchParams.get('event'), env)
+        ? await getProducts(site, env)
         : await checkout(siteKey, site, await request.json().catch(() => ({})), env);
       return reply(result, 200, origin);
     } catch (err) {
@@ -74,16 +74,8 @@ function reply(data, status, origin = '*') {
 }
 
 // ---- GET /products ------------------------------------------------------------------
-// Event → its collection (unknown or missing event → the site's default collection)
-function pickEvent(site, event) {
-  const name = String(event || '').trim().toLowerCase();
-  return site.events && Object.hasOwn(site.events, name)
-    ? { event: name, collection: site.events[name] }
-    : { event: null, collection: site.collection };
-}
-
-async function getProducts(site, eventName, env) {
-  const { collection } = pickEvent(site, eventName);
+async function getProducts(site, env) {
+  const { collection } = site;
   const context = site.company ? { companyLocationId: site.company.locationId } : { country: COUNTRY };
   const nodes = (await shopify(env, PRODUCTS, { handle: collection, pub: context, price: context }))
     .collectionByIdentifier?.products.nodes;
@@ -129,9 +121,8 @@ async function checkout(siteKey, site, body, env) {
   const existing = (await shopify(env, FIND_ORDER, { q: `tag:'${tag}'` })).draftOrders.nodes[0];
   if (existing?.status === 'COMPLETED') return { ...(await result(env, existing)), existing: true };
 
-  // 2. Every item must be in the event's list, in the company's catalog, and in stock
-  const { event } = pickEvent(site, body.event);
-  const offered = new Map((await getProducts(site, body.event, env)).products
+  // 2. Every item must be in the site's list, in the company's catalog, and in stock
+  const offered = new Map((await getProducts(site, env)).products
     .flatMap((p) => p.variants.map((v) => [v.id, { ...v, product: p.title }])));
   for (const id of items.keys()) {
     const v = offered.get(id);
@@ -144,7 +135,7 @@ async function checkout(siteKey, site, body, env) {
     lineItems: [...items].map(([variantId, quantity]) => ({ variantId, quantity })),
     paymentTerms: { paymentTermsTemplateId: site.paymentTerms, paymentSchedules: [{ issuedAt: new Date().toISOString() }] },
     customAttributes: [{ key: 'Reservation ID', value: reservationId }],
-    tags: ['kc-widget', `site-${siteKey}`, ...(event ? [`event-${event}`] : []), tag]
+    tags: ['kc-widget', `site-${siteKey}`, tag]
   };
   if (site.company) {
     const { companyId, locationId, contactId } = site.company;

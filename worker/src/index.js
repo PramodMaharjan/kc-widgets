@@ -1,8 +1,9 @@
 /**
  * Kick Culture widget API (Cloudflare Worker)
  *
- *   GET  /products?site=everest  →  that site's items and prices from Shopify
- *   POST /checkout?site=everest  →  places the cart as an unpaid Shopify order for the site's company
+ *   GET  /products?site=everest[&event=dinner]  →  that site's items and prices from Shopify
+ *   POST /checkout?site=everest                 →  places the selection as an unpaid Shopify order
+ *                                                  for the site's company (once per reservation)
  *
  * Cloudflare settings it uses:
  *   SHOP                                        store name (wrangler.toml)
@@ -19,7 +20,8 @@ const MAX_LINES = 50;
 const PRODUCTS_QUERY = `query ($handle: String!, $pub: ContextualPublicationContext!, $price: ContextualPricingContext!) {
   collectionByIdentifier(identifier: { handle: $handle }) {
     products(first: 50) { nodes {
-      title status
+      title status productType
+      description(truncateAt: 160)
       publishedInContext(context: $pub)
       featuredMedia { preview { image { url altText } } }
       variants(first: 100) { nodes {
@@ -39,6 +41,11 @@ const COMPLETE_DRAFT_ORDER = `mutation ($id: ID!) {
     draftOrder { name status totalPriceSet { shopMoney { amount currencyCode } } }
     userErrors { field message }
   }
+}`;
+
+// An order already placed for this reservation (tag res-<id>)
+const FIND_RESERVATION_ORDER = `query ($query: String!) {
+  draftOrders(first: 1, query: $query) { nodes { id name status totalPriceSet { shopMoney { amount currencyCode } } } }
 }`;
 
 const DELETE_DRAFT_ORDER = `mutation ($id: ID!) {
@@ -71,7 +78,9 @@ export default {
 
     // 2. Do the work and send back the answer
     try {
-      const result = route === 'GET /products' ? await getProducts(site, env) : await checkout(siteKey, site, request, env);
+      const result = route === 'GET /products'
+        ? await getProducts(site, url.searchParams.get('event'), env)
+        : await checkout(siteKey, site, request, env);
       return reply(result, 200, origin);
     } catch (err) {
       if (err instanceof VisitorError) return reply({ error: err.message }, err.status, origin);
@@ -97,16 +106,26 @@ function reply(data, status, origin = '*') {
 }
 
 // ---- GET /products ----------------------------------------------------------------
-async function getProducts(site, env) {
+// The event's own collection, or the site's default collection
+function pickEvent(site, event) {
+  const name = typeof event === 'string' ? event.trim().toLowerCase() : '';
+  if (name && site.events && Object.hasOwn(site.events, name)) return { event: name, collection: site.events[name] };
+  return { event: null, collection: site.collection };
+}
+
+async function getProducts(site, eventName, env) {
+  const { event, collection } = pickEvent(site, eventName);
   const context = site.company ? { companyLocationId: site.company.locationId } : { country: COUNTRY };
-  const data = await shopify(env, PRODUCTS_QUERY, { handle: site.collection, pub: context, price: context });
+  const data = await shopify(env, PRODUCTS_QUERY, { handle: collection, pub: context, price: context });
   const nodes = data.collectionByIdentifier?.products.nodes;
-  if (!nodes) throw new Error(`Collection "${site.collection}" not found`);
+  if (!nodes) throw new Error(`Collection "${collection}" not found`);
 
   const products = nodes
     .filter((p) => p.status === 'ACTIVE' && p.publishedInContext) // only products in this catalog
     .map((p) => ({
       title: p.title,
+      type: p.productType || '',
+      description: (p.description || '').replace(/\s+/g, ' ').trim(),
       image: p.featuredMedia?.preview?.image ? { url: p.featuredMedia.preview.image.url, alt: p.featuredMedia.preview.image.altText || p.title } : null,
       variants: p.variants.nodes
         .filter((v) => v.contextualPricing)
@@ -117,6 +136,7 @@ async function getProducts(site, env) {
   return {
     site: {
       name: site.name,
+      event,
       wholesale: Boolean(site.company),
       currency: nodes[0]?.variants.nodes[0]?.contextualPricing?.price.currencyCode || 'NPR'
     },
@@ -125,7 +145,8 @@ async function getProducts(site, env) {
 }
 
 // ---- POST /checkout -----------------------------------------------------------------
-// Body: { items: [{ variantId, quantity }], name, email, phone?, notes? }
+// Body: { items: [{ variantId, quantity }], name, email, phone?, notes?,
+//         event?, reservationId?, date?, time?, guests? }
 // Prices are never taken from the browser: Shopify prices the order from the company's catalog.
 async function checkout(siteKey, site, request, env) {
   const body = await request.json().catch(() => null);
@@ -136,8 +157,11 @@ async function checkout(siteKey, site, request, env) {
   const email = text(body.email, 200);
   const phone = text(body.phone, 30);
   const notes = text(body.notes, 1000);
-  if (!name) throw new VisitorError('Please enter your name.');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new VisitorError('Please enter a valid email address.');
+  const reservationId = text(body.reservationId, 80).replace(/[^A-Za-z0-9_-]/g, '');
+  const booking = { date: text(body.date, 20), time: text(body.time, 10), guests: text(String(body.guests ?? ''), 5) };
+  // With a reservation ID (order from a booking flow) name and email are optional
+  if (!reservationId && !name) throw new VisitorError('Please enter your name.');
+  if ((email || !reservationId) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new VisitorError('Please enter a valid email address.');
 
   // Items: combine repeats, check quantities
   if (!Array.isArray(body.items) || !body.items.length) throw new VisitorError('Your cart is empty.');
@@ -150,8 +174,17 @@ async function checkout(siteKey, site, request, env) {
     items.set(id, Math.min(MAX_QTY, (items.get(id) || 0) + qty));
   }
 
-  // Every item must be in this site's current list and in stock
-  const { products } = await getProducts(site, env);
+  // Same reservation again (e.g. page refreshed): return the order already placed, never a second one
+  const reservationTag = reservationId ? `res-${reservationId}` : null;
+  if (reservationTag) {
+    const found = (await shopify(env, FIND_RESERVATION_ORDER, { query: `tag:'${reservationTag}'` })).draftOrders.nodes[0];
+    if (found?.status === 'COMPLETED') {
+      return { orderNumber: await orderNumberFor(env, found), total: found.totalPriceSet.shopMoney.amount, currency: found.totalPriceSet.shopMoney.currencyCode, existing: true };
+    }
+  }
+
+  // Every item must be in this site's (event's) current list and in stock
+  const { products, site: listInfo } = await getProducts(site, body.event, env);
   const offered = new Map(products.flatMap((p) => p.variants.map((v) => [v.id, { ...v, product: p.title }])));
   for (const id of items.keys()) {
     const v = offered.get(id);
@@ -167,19 +200,24 @@ async function checkout(siteKey, site, request, env) {
       paymentSchedules: [{ issuedAt: new Date().toISOString() }]
     },
     customAttributes: [
-      { key: 'Ordered by', value: name },
-      { key: 'Email', value: email },
-      { key: 'Phone', value: phone || '-' },
-      { key: 'Website', value: `${site.name} (${siteKey})` }
+      ...(name ? [{ key: 'Ordered by', value: name }] : []),
+      ...(email ? [{ key: 'Email', value: email }] : []),
+      ...(phone ? [{ key: 'Phone', value: phone }] : []),
+      { key: 'Website', value: `${site.name} (${siteKey})` },
+      ...(listInfo.event ? [{ key: 'Event', value: listInfo.event }] : []),
+      ...(reservationId ? [{ key: 'Reservation ID', value: reservationId }] : []),
+      ...(booking.date ? [{ key: 'Booking date', value: booking.date }] : []),
+      ...(booking.time ? [{ key: 'Booking time', value: booking.time }] : []),
+      ...(booking.guests ? [{ key: 'Guests', value: booking.guests }] : [])
     ],
     note: notes || null,
-    tags: ['kc-widget', `site-${siteKey}`]
+    tags: ['kc-widget', `site-${siteKey}`, ...(listInfo.event ? [`event-${listInfo.event}`] : []), ...(reservationTag ? [reservationTag] : [])]
   };
   if (site.company) {
     input.purchasingEntity = {
       purchasingCompany: { companyId: site.company.companyId, companyLocationId: site.company.locationId, companyContactId: site.company.contactId }
     };
-  } else {
+  } else if (email) {
     input.email = email;
   }
 
@@ -200,17 +238,21 @@ async function checkout(siteKey, site, request, env) {
   }
 
   // The order now exists. From here on, never report a failure (the visitor might order twice).
-  let orderNumber = draft.name;
-  try {
-    orderNumber = (await shopify(env, ORDER_NUMBER, { id: draftId })).draftOrder.order.name;
-  } catch (err) {
-    console.error(`order number (showing draft ${draft.name}): ${err.message}`);
-  }
   return {
-    orderNumber,
+    orderNumber: await orderNumberFor(env, { id: draftId, name: draft.name }),
     total: draft.totalPriceSet.shopMoney.amount,
     currency: draft.totalPriceSet.shopMoney.currencyCode
   };
+}
+
+// Real order number (#1001) if the app may read orders, otherwise the draft number (#D45)
+async function orderNumberFor(env, draft) {
+  try {
+    return (await shopify(env, ORDER_NUMBER, { id: draft.id })).draftOrder.order.name;
+  } catch (err) {
+    console.error(`order number (showing draft ${draft.name}): ${err.message}`);
+    return draft.name;
+  }
 }
 
 function checkUserErrors(step, errors) {

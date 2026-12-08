@@ -3,7 +3,9 @@
 // - Key (e.g. "everest") is the site key used in the snippet: data-site="everest".
 // - origins: the exact website addresses allowed to use this site key
 //   (scheme + domain, no path). Add e.g. http://localhost:8080 while testing locally.
-// - collection: the Shopify collection to list (its handle).
+// - collection: the Shopify collection to list (its handle) when no event is given.
+// - events (optional): event name → collection handle, e.g. { lunch: 'altitude-lunch' }.
+//   The snippet picks one with data-event="lunch". An unknown event uses `collection`.
 // - company: the B2B company the site belongs to. Its location's catalog decides which items
 //   show and at what price, and checkout orders are placed for it. Use null for a retail site.
 //     locationId  Shopify admin > Customers > Companies > company > location (number in the URL)
@@ -21,6 +23,11 @@ export const SITES = {
     name: 'Everest Footwear Store',
     origins: ['https://pramodmaharjan.github.io'],
     collection: 'best-sellers',
+    events: {
+      lunch: 'running-sneakers',          // demo: lunch shows running sneakers
+      dinner: 'lifestyle-sneakers',       // demo: dinner shows lifestyle sneakers
+      'sunset-dinner': 'best-sellers'     // demo: sunset dinner shows best sellers
+    },
     company: {
       locationId: 'gid://shopify/CompanyLocation/25475186853', // Everest Footwear Store (TEST), Kathmandu
       companyId: 'gid://shopify/Company/23214882981',

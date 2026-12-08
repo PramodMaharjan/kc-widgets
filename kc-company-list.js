@@ -11,6 +11,17 @@
  *   <script src="https://pramodmaharjan.github.io/kc-widgets/kc-company-list.js" defer></script>
  *
  * Optional: data-api="https://..." to use a different Worker (defaults to API_URL below)
+ *
+ * LIST LAYOUT FOR BOOKING FLOWS (e.g. an "Enhance your reservation" step)
+ *   <div data-kc-list data-site="everest" data-event="dinner" data-layout="list"></div>
+ *   Shows the event's items as rows (grouped by product type) with a size choice and − / +.
+ *   No cart or checkout of its own: the booking page places the order once the booking is saved:
+ *
+ *     const result = await KCWidget.placeOrder({ reservationId, date, time, guests });
+ *     // → { orderNumber: '#1012', total, currency }  or  { skipped: true }  or  { error }
+ *
+ *   Also: KCWidget.getSelection(), KCWidget.clear(), and a 'kc:selection' event on document
+ *   whenever the selection changes. Optional data-accent="#a0700b" sets the header colour.
  */
 (() => {
   'use strict';
@@ -244,6 +255,179 @@
     update();
   }
 
+  // ---- List layout (booking flows) -----------------------------------------------------
+  // Selections live outside the page so they survive the booking pop-up re-drawing its steps.
+  // One selection per site + event: { variantId: quantity }
+  const selections = new Map();
+  let active = null; // the list widget shown most recently: { site, event, base, variants, money, redraw }
+
+  const selectionFor = (site, event) => {
+    const key = `${site}|${event || ''}`;
+    if (!selections.has(key)) selections.set(key, new Map());
+    return selections.get(key);
+  };
+
+  function summary(sel, variants, money) {
+    let count = 0;
+    let total = 0;
+    const items = [];
+    for (const [variantId, quantity] of sel) {
+      const v = variants.get(variantId);
+      if (!v) continue;
+      count += quantity;
+      total += Number(v.price) * quantity;
+      items.push({ variantId, quantity, title: v.product.title, size: v.title, price: v.price });
+    }
+    return { count, total: total.toFixed(2), totalText: money(total), items };
+  }
+
+  async function mountList(el) {
+    const site = el.dataset.site || '';
+    const event = el.dataset.event || '';
+    const base = (el.dataset.api || API_URL).replace(/\/+$/, '');
+    el.innerHTML = '<section class="kcx"><p class="kcl-note">Loading…</p></section>';
+    const root = el.firstElementChild;
+    if (el.dataset.accent) root.style.setProperty('--kcx-accent', el.dataset.accent);
+
+    let data;
+    try {
+      const r = await fetch(`${base}/products?site=${encodeURIComponent(site)}&event=${encodeURIComponent(event)}`);
+      data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || `Request failed (${r.status})`);
+    } catch (err) {
+      root.innerHTML = `<p class="kcl-error">Could not load items: ${esc(err.message)}</p>`;
+      return;
+    }
+
+    const fmt = new Intl.NumberFormat('en', { style: 'currency', currency: data.site.currency });
+    const money = (n) => fmt.format(Number(n));
+    const variants = new Map();
+    data.products.forEach((p) => p.variants.forEach((v) => variants.set(v.id, { ...v, product: p })));
+
+    // Keep earlier picks (e.g. after Back), minus anything no longer offered or sold out
+    const sel = selectionFor(site, event);
+    for (const id of [...sel.keys()]) if (!variants.get(id)?.available) sel.delete(id);
+
+    // Group rows by product type, in the order Shopify returns them
+    const groups = new Map();
+    data.products.forEach((p, i) => {
+      const type = p.type || 'Items';
+      if (!groups.has(type)) groups.set(type, []);
+      groups.get(type).push(i);
+    });
+
+    // Which size each row shows: one already picked, else the first in stock
+    const shown = data.products.map((p) => {
+      const picked = p.variants.find((v) => sel.has(v.id));
+      return (picked || p.variants.find((v) => v.available) || p.variants[0]).id;
+    });
+
+    function rowHtml(i) {
+      const p = data.products[i];
+      const v = variants.get(shown[i]);
+      const inStock = p.variants.some((x) => x.available);
+      const qty = sel.get(v.id) || 0;
+      return `<div class="kcx-item" data-index="${i}">
+        <div class="kcx-info">
+          <strong class="kcx-title">${esc(p.title)}</strong>
+          <span class="kcx-price">${inStock ? esc(money(v.price)) : 'Sold out'}</span>
+          ${inStock ? `<div class="kcx-controls">
+            ${p.variants.length > 1 ? `<select aria-label="Size for ${esc(p.title)}">${p.variants.map((x) =>
+              `<option value="${esc(x.id)}"${x.id === v.id ? ' selected' : ''}${x.available ? '' : ' disabled'}>${esc(x.title)}${x.available ? '' : ' (sold out)'}${sel.get(x.id) ? ` · ${sel.get(x.id)} picked` : ''}</option>`).join('')}</select>` : ''}
+            <div class="kcx-step">
+              <button type="button" data-step="-1" aria-label="Remove one ${esc(p.title)}"${qty ? '' : ' disabled'}>−</button>
+              <span aria-live="polite">${qty}</span>
+              <button type="button" data-step="1" aria-label="Add one ${esc(p.title)}"${qty >= MAX_QTY ? ' disabled' : ''}>+</button>
+            </div>
+          </div>` : ''}
+          ${p.description ? `<p class="kcx-desc">${esc(p.description)}</p>` : ''}
+        </div>
+        ${p.image ? `<img src="${esc(p.image.url)}" alt="${esc(p.image.alt)}" loading="lazy">` : '<span></span>'}
+      </div>`;
+    }
+
+    function footerHtml() {
+      const s = summary(sel, variants, money);
+      return s.count ? `${s.count} item${s.count === 1 ? '' : 's'} selected · ${esc(s.totalText)}` : 'No items selected';
+    }
+
+    function redraw() {
+      root.innerHTML = [...groups].map(([type, rows]) =>
+        `<div class="kcx-group">${esc(type)}</div>${rows.map(rowHtml).join('')}`).join('') ||
+        '<p class="kcl-note">No items available for this booking.</p>';
+      root.insertAdjacentHTML('beforeend', `<p class="kcx-footer" role="status">${footerHtml()}</p>`);
+    }
+
+    function changed(i) {
+      root.querySelector(`.kcx-item[data-index="${i}"]`).outerHTML = rowHtml(i);
+      root.querySelector('.kcx-footer').innerHTML = footerHtml();
+      document.dispatchEvent(new CustomEvent('kc:selection', { detail: { site, event, ...summary(sel, variants, money) } }));
+    }
+
+    root.addEventListener('change', (e) => {
+      if (e.target.tagName !== 'SELECT') return;
+      const i = Number(e.target.closest('.kcx-item').dataset.index);
+      shown[i] = e.target.value;
+      changed(i);
+      root.querySelector(`.kcx-item[data-index="${i}"] select`)?.focus();
+    });
+
+    root.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-step]');
+      if (!btn) return;
+      const i = Number(btn.closest('.kcx-item').dataset.index);
+      const id = shown[i];
+      if (!variants.get(id)?.available) return;
+      const qty = Math.min(MAX_QTY, (sel.get(id) || 0) + Number(btn.dataset.step));
+      if (qty > 0) sel.set(id, qty); else sel.delete(id);
+      changed(i);
+      root.querySelector(`.kcx-item[data-index="${i}"] [data-step="${btn.dataset.step}"]`)?.focus();
+    });
+
+    active = { site, event, base, variants, money, redraw: () => root.isConnected && redraw() };
+    redraw();
+  }
+
+  // ---- Functions for the booking page ----
+  window.KCWidget = {
+    // What is picked in the list shown most recently
+    getSelection() {
+      if (!active) return { count: 0, total: '0.00', items: [] };
+      const { totalText, ...rest } = summary(selectionFor(active.site, active.event), active.variants, active.money);
+      return { site: active.site, event: active.event, ...rest, totalText };
+    },
+
+    // Forget all picks (e.g. when a new booking starts)
+    clear() {
+      selections.clear();
+      active?.redraw();
+    },
+
+    // Place the Shopify order for the picks, after the booking is saved.
+    // booking: { reservationId, event?, date?, time?, guests?, name?, email?, phone?, notes? }
+    async placeOrder(booking = {}) {
+      if (!active) return { skipped: true, reason: 'The item list was not shown.' };
+      const event = booking.event || active.event;
+      const sel = selectionFor(active.site, event);
+      const items = [...sel].map(([variantId, quantity]) => ({ variantId, quantity }));
+      if (!items.length) return { skipped: true, reason: 'No items selected.' };
+      try {
+        const r = await fetch(`${active.base}/checkout?site=${encodeURIComponent(active.site)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...booking, event, items })
+        });
+        const res = await r.json().catch(() => ({}));
+        if (!r.ok) return { error: res.error || `Request failed (${r.status})` };
+        sel.clear();
+        active.redraw();
+        return res;
+      } catch (err) {
+        return { error: err.message || 'Network error' };
+      }
+    }
+  };
+
   // ---- Styles ------------------------------------------------------------------------
   function addStyles() {
     const css = document.createElement('style');
@@ -289,15 +473,39 @@
       .kcl-form .kcl-error:empty{display:none}
       .kcl-back{align-self:center}
       .kcl-done{text-align:center;padding-top:24px}
-      .kcl-btn[disabled]{opacity:.6;cursor:wait}`;
+      .kcl-btn[disabled]{opacity:.6;cursor:wait}
+      .kcx{--kcx-accent:#a0700b;color:#111;font-family:inherit;font-size:15px;line-height:1.45;box-sizing:border-box}
+      .kcx *{box-sizing:border-box}
+      .kcx-group{background:var(--kcx-accent);color:#fff;font-weight:600;padding:9px 16px}
+      .kcx-item{display:grid;grid-template-columns:1fr 150px;gap:16px;align-items:start;padding:16px;border-bottom:1px solid #eee;background:#fff}
+      .kcx-item img,.kcx-item>span{width:150px;aspect-ratio:4/3;object-fit:cover;border-radius:6px;background:#f4f4f4}
+      .kcx-title{display:block;font-size:17px}
+      .kcx-price{display:block;color:#666;margin:2px 0 10px}
+      .kcx-controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+      .kcx-controls select{padding:7px 8px;font:inherit;font-size:14px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#111;max-width:100%}
+      .kcx-step{display:flex;align-items:center;gap:14px}
+      .kcx-step span{min-width:16px;text-align:center;font-weight:600}
+      .kcx-step button{width:36px;height:36px;border:1px solid #111;border-radius:50%;background:#fff;color:#111;font-size:18px;line-height:1;cursor:pointer}
+      .kcx-step button[disabled]{border-color:#bbb;color:#bbb;cursor:not-allowed}
+      .kcx-desc{margin:10px 0 0;color:#555;font-size:14px}
+      .kcx-footer{margin:0;padding:12px 16px;font-weight:600;background:#fafafa}
+      @media (max-width:520px){.kcx-item{grid-template-columns:1fr 96px}.kcx-item img,.kcx-item>span{width:96px}}`;
     document.head.appendChild(css);
   }
 
+  let styled = false;
+  function scan() {
+    document.querySelectorAll('[data-kc-list]:not([data-kc-ready])').forEach((el) => {
+      el.dataset.kcReady = '1';
+      if (!styled) { addStyles(); styled = true; }
+      if (el.dataset.layout === 'list') mountList(el); else mount(el);
+    });
+  }
+
   function start() {
-    const els = document.querySelectorAll('[data-kc-list]');
-    if (!els.length) return;
-    addStyles();
-    els.forEach(mount);
+    scan();
+    // Booking pop-ups add the box later (e.g. on the "Enhance your reservation" step)
+    new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

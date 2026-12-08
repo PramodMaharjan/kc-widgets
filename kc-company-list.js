@@ -83,17 +83,11 @@
       return count ? `${count} item${count === 1 ? '' : 's'} selected · ${esc(money(total))}` : 'No items selected';
     };
 
-    // 4. Draw: a coloured header for each product type, then its rows
+    // 4. Draw all rows and the total line
     const draw = () => {
       if (!root.isConnected) return;
-      let html = '';
-      let type = null;
-      products.forEach((p, i) => {
-        if (p.type !== type) { type = p.type; html += `<div class="kcx-group">${esc(type || 'Items')}</div>`; }
-        html += row(p, i);
-      });
       root.innerHTML = products.length
-        ? `${html}<p class="kcx-footer" role="status">${footer()}</p>`
+        ? `${products.map(row).join('')}<p class="kcx-footer" role="status">${footer()}</p>`
         : '<p class="kcx-note">No items available.</p>';
     };
 
@@ -148,7 +142,6 @@
   const css = `
     .kcx{color:#111;font:inherit;font-size:15px;line-height:1.45}
     .kcx *{box-sizing:border-box}
-    .kcx-group{background:#a0700b;color:#fff;font-weight:600;padding:9px 16px}
     .kcx-item{display:grid;grid-template-columns:1fr 150px;gap:16px;align-items:start;padding:16px;border-bottom:1px solid #eee;background:#fff}
     .kcx-item img,.kcx-item>span{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;background:#f4f4f4}
     .kcx-title{display:block;font-size:17px}

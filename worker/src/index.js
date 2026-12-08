@@ -16,7 +16,7 @@ const MAX_QTY = 99;
 const PRODUCTS = `query ($handle: String!, $pub: ContextualPublicationContext!, $price: ContextualPricingContext!) {
   collectionByIdentifier(identifier: { handle: $handle }) {
     products(first: 50) { nodes {
-      title status productType description(truncateAt: 160)
+      title status description(truncateAt: 160)
       publishedInContext(context: $pub)
       featuredMedia { preview { image { url altText } } }
       variants(first: 100) { nodes { id title availableForSale contextualPricing(context: $price) { price { amount currencyCode } } } }
@@ -87,7 +87,6 @@ async function getProducts(site, env) {
       const img = p.featuredMedia?.preview?.image;
       return {
         title: p.title,
-        type: p.productType,
         description: (p.description || '').replace(/\s+/g, ' ').trim(),
         image: img ? { url: img.url, alt: img.altText || p.title } : null,
         variants: p.variants.nodes

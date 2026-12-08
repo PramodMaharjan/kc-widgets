@@ -53,7 +53,7 @@
       return;
     }
 
-    const fmt = new Intl.NumberFormat('en', { style: 'currency', currency: data.site.currency });
+    const fmt = new Intl.NumberFormat('en', { style: 'currency', currency: data.currency });
     const money = (n) => fmt.format(Number(n));
     const products = data.products;
     const variants = new Map(); // variantId → size, with its product

@@ -145,7 +145,7 @@ async function getProducts(site, eventName, env) {
 }
 
 // ---- POST /checkout -----------------------------------------------------------------
-// Body: { items: [{ variantId, quantity }], name, email, phone?, notes?,
+// Body: { items: [{ variantId, quantity }], name?, email?, notes?,
 //         event?, reservationId?, date?, time?, guests? }
 // Prices are never taken from the browser: Shopify prices the order from the company's catalog.
 async function checkout(siteKey, site, request, env) {
@@ -155,10 +155,8 @@ async function checkout(siteKey, site, request, env) {
   const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
   const name = text(body.name, 100);
   const email = text(body.email, 200);
-  const phone = text(body.phone, 30);
   const notes = text(body.notes, 1000);
   const reservationId = text(body.reservationId, 80).replace(/[^A-Za-z0-9_-]/g, '');
-  const booking = { date: text(body.date, 20), time: text(body.time, 10), guests: text(String(body.guests ?? ''), 5) };
   // With a reservation ID (order from a booking flow) name and email are optional
   if (!reservationId && !name) throw new VisitorError('Please enter your name.');
   if ((email || !reservationId) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new VisitorError('Please enter a valid email address.');
@@ -199,17 +197,8 @@ async function checkout(siteKey, site, request, env) {
       paymentTermsTemplateId: site.paymentTerms,
       paymentSchedules: [{ issuedAt: new Date().toISOString() }]
     },
-    customAttributes: [
-      ...(name ? [{ key: 'Ordered by', value: name }] : []),
-      ...(email ? [{ key: 'Email', value: email }] : []),
-      ...(phone ? [{ key: 'Phone', value: phone }] : []),
-      { key: 'Website', value: `${site.name} (${siteKey})` },
-      ...(listInfo.event ? [{ key: 'Event', value: listInfo.event }] : []),
-      ...(reservationId ? [{ key: 'Reservation ID', value: reservationId }] : []),
-      ...(booking.date ? [{ key: 'Booking date', value: booking.date }] : []),
-      ...(booking.time ? [{ key: 'Booking time', value: booking.time }] : []),
-      ...(booking.guests ? [{ key: 'Guests', value: booking.guests }] : [])
-    ],
+    // Order details shown in Shopify admin: only the reservation ID for now
+    customAttributes: reservationId ? [{ key: 'Reservation ID', value: reservationId }] : [],
     note: notes || null,
     tags: ['kc-widget', `site-${siteKey}`, ...(listInfo.event ? [`event-${listInfo.event}`] : []), ...(reservationTag ? [reservationTag] : [])]
   };

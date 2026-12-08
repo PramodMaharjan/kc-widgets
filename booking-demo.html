@@ -193,7 +193,7 @@ function draw(error = '') {
     stepEl.innerHTML = `
       <h3 class="step-title">Enhance your reservation</h3>
       <div class="step step-addons">
-        <div data-kc-list data-site="everest" data-event="${esc(b.event.id)}" data-layout="list"></div>
+        <div data-kc-list data-site="everest" data-event="${esc(b.event.id)}"></div>
       </div>
       <div class="actions"><button type="button" class="btn btn-ghost" id="skip">Skip</button><button type="button" class="btn" id="next">Continue</button></div>`;
     document.getElementById('skip').onclick = document.getElementById('next').onclick = () => { step = 3; draw(); };

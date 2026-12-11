@@ -85,7 +85,9 @@
 
 <script>
 // ---- Experiences (would come from the booking platform) -------------------------
-// id = the event's Kick Culture collection (worker/src/sites.js → events)
+// Opening an experience gives the page its own address, like a live booking site
+// (…#/experiences/skyline/sunset-dinner-at-skyline-4855); the Kick Culture widget reads it.
+// The address must contain the event key from worker/src/sites.js → events.
 // Photos: Unsplash (Lilian Do Khac, Romain Gal, Clay Banks), free under the Unsplash License
 const IMG = (id) => `https://images.unsplash.com/photo-${id}?w=900&q=75&fm=jpg`;
 const EVENTS = [
@@ -137,12 +139,15 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !overlay
 function openBooking(event) {
   booking = { event, date: today, guests: 2, time: '' };
   step = 1;
+  const slug = event.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  history.replaceState(null, '', `#/experiences/skyline/${slug}-${EVENTS.indexOf(event) + 4855}`);
   overlay.hidden = false;
   draw();
 }
 
 function closeBooking() {
   overlay.hidden = true;
+  history.replaceState(null, '', location.pathname);
   clearInterval(holdTimer);
 }
 
@@ -196,11 +201,11 @@ function draw(error = '') {
   }
 
   if (step === 2) {
-    // The Kick Culture widget: this experience's items at the venue's prices
+    // The Kick Culture widget: finds the experience in the page address by itself
     stepEl.innerHTML = `
       <h3 class="step-title">Enhance your reservation</h3>
       <div class="step step-addons">
-        <div data-kc-list data-site="everest" data-event="${esc(b.event.id)}"></div>
+        <div data-kc-list data-site="everest"></div>
       </div>
       <div class="actions"><button type="button" class="btn btn-ghost" id="skip">Skip</button><button type="button" class="btn" id="next">Continue</button></div>`;
     document.getElementById('skip').onclick = document.getElementById('next').onclick = () => { step = 3; draw(); };

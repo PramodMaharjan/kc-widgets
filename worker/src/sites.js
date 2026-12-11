@@ -4,8 +4,10 @@
 // - origins: the exact website addresses allowed to use this site key
 //   (scheme + domain, no path). Add e.g. http://localhost:8080 while testing locally.
 // - collection: the Shopify collection to list (its handle).
-// - events: optional, event → its own collection. The snippet picks one with data-event="…";
-//   an event that is not listed shows the site's default collection.
+// - events: optional, event → its own collection. The event is found automatically when the
+//   booking page's address contains its key (…/sunset-dinner-at-skyline-48552 → sunset-dinner),
+//   or named with data-event="…" on the snippet. No match: the site's default collection.
+//   If one key is part of another (dinner / sunset-dinner), list the longer one first.
 // - company: the B2B company the site belongs to. Its location's catalog decides which items
 //   show and at what price, and checkout orders are placed for it. Use null for a retail site.
 //     locationId  Shopify admin > Customers > Companies > company > location (number in the URL)

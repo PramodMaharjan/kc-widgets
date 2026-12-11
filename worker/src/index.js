@@ -3,7 +3,8 @@
  *
  *   GET  /products?site=everest&event=sunset-dinner  →  the event's items at the company's prices
  *   POST /checkout?site=everest&event=sunset-dinner  →  unpaid Shopify order for the company
- *        (event is optional: without it, or if unknown, the site's default collection is used)
+ *        &page=/experiences/skyline/sunset-dinner-48552  (the widget sends its page's path)
+ *        Collection: the event's (from event=, else from the page path), else the site's default.
  *        body: { reservationId, items: [{ variantId, quantity }] }
  *
  * Cloudflare settings: SHOP (wrangler.toml), SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET (secrets)
@@ -40,6 +41,7 @@ export default {
     const siteKey = url.searchParams.get("site") || "";
     let site = Object.hasOwn(SITES, siteKey) ? SITES[siteKey] : null;
     const event = url.searchParams.get("event") || "";
+    const page = (url.searchParams.get("page") || "").toLowerCase(); // the booking page's path
     const route = `${request.method} ${url.pathname}`;
 
     if (
@@ -54,9 +56,13 @@ export default {
       );
     if (request.method === "OPTIONS") return reply(null, 204, origin); // browser's permission check before a JSON POST
 
-    // The event's own collection (e.g. sunset-dinner), else the site's default one
-    if (Object.hasOwn(site.events || {}, event))
-      site = { ...site, collection: site.events[event] };
+    // The event's own collection: named by the snippet (data-event), else found in the
+    // page address (…/sunset-dinner-at-skyline-48552 → sunset-dinner), else the site's default
+    const events = site.events || {};
+    const key = Object.hasOwn(events, event)
+      ? event
+      : Object.keys(events).find((k) => page.includes(k));
+    if (key) site = { ...site, collection: events[key] };
 
     try {
       const result =

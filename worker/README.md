@@ -4,8 +4,8 @@ Returns Kick Culture items with each partner company's B2B prices, so `kc-compan
 can show them on the partner's website without a login, and places checkout orders for the
 company (unpaid, on its payment terms).
 
-    GET  /products?site=everest
-    POST /checkout?site=everest
+    GET  /products?site=harbour-lights
+    POST /checkout?site=harbour-lights
 
 ## 1. Shopify app (Dev Dashboard)
 
@@ -35,7 +35,7 @@ company (unpaid, on its payment terms).
 4. Note the Worker address, e.g. `https://kc-widgets.pramodmaharjan-online.workers.dev`, and set it as
    `API_URL` at the top of `kc-company-list.js` (or use `data-api="…"` on the snippet).
 
-Test: open `https://kc-widgets.pramodmaharjan-online.workers.dev/products?site=everest` in a browser.
+Test: open `https://kc-widgets.pramodmaharjan-online.workers.dev/products?site=harbour-lights` in a browser.
 It answers "This website is not allowed…" (no allowed Origin from the address bar), which
 shows the Worker is running. The demo page `company-demo.html` shows the real list.
 
@@ -44,18 +44,20 @@ shows the Worker is running. The demo page `company-demo.html` shows the real li
 Edit `src/sites.js`:
 
 ```js
-everest: {
-  name: 'Everest Footwear Store',
-  origins: ['https://www.everestfootwear.com'],   // exact website address(es)
+'harbour-lights': {
+  name: 'Harbour Lights Rooftop',
+  origins: ['https://www.harbourlights.example'],   // exact website address(es)
   collection: 'best-sellers',
-  companyLocationId: 'gid://shopify/CompanyLocation/25475186853'
+  events: { 'sunset-dinner': 'sunset-dinner' },     // optional: event in page address → collection
+  company: { locationId: '…', companyId: '…', contactId: '…' },
+  paymentTerms: 'gid://shopify/PaymentTermsTemplate/4'   // Net 30
 }
 ```
 
 Then give the partner this snippet:
 
 ```html
-<div data-kc-list data-site="everest"></div>
+<div data-kc-list data-site="harbour-lights"></div>
 <script src="https://pramodmaharjan.github.io/kc-widgets/kc-company-list.js" defer></script>
 ```
 

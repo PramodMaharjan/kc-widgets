@@ -5,7 +5,7 @@
  * after the booking is saved, the page places the Shopify order for the picks.
  *
  *   <script src="https://pramodmaharjan.github.io/kc-widgets/kc-company-list.js"></script>
- *   <div data-kc-list data-site="everest"></div>
+ *   <div data-kc-list data-site="harbour-lights"></div>
  *
  *   The event's items show automatically when the page address names it
  *   (…/sunset-dinner-at-skyline-48552).
@@ -24,15 +24,12 @@
   // a booking pop-up redrawing its steps (e.g. Back / Continue).
   const picks = new Map();
   let site = '';
-  let page = ''; // the page's path when the list was shown; the Worker finds the event in it
+  let page = '';
   let redraw = () => {};
   const query = () => new URLSearchParams({ site, page }).toString();
 
-  // ---- The list -------------------------------------------------------------------------
   async function mount(el) {
     site = el.dataset.site || '';
-    // Path and #… only: the query string may hold guest details. Checkout reuses it,
-    // even if the address changes later.
     page = location.pathname + location.hash;
     el.innerHTML = '<div class="kcx"><p class="kcx-note">Loading…</p></div>';
     const root = el.firstElementChild;

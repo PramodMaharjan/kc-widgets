@@ -1,11 +1,11 @@
 /**
  * Kick Culture widget API (Cloudflare Worker)
  *
- *   GET  /products?site=everest&page=…  →  the event's items at the company's prices
- *   POST /checkout?site=everest&page=…  →  unpaid Shopify order for the company
+ *   GET  /products?site=harbour-lights&page=…  →  the event's items at the company's prices
+ *   POST /checkout?site=harbour-lights&page=…  →  unpaid Shopify order for the company
  *        page: the booking page's path, e.g. /experiences/skyline/sunset-dinner-48552.
  *        Collection: the event found in it (sunset-dinner), else the site's default.
- *        body: { reservationId, items: [{ variantId, quantity }] }
+ *        body: { items: [{ variantId, quantity }] }
  *
  * Cloudflare settings: SHOP (wrangler.toml), SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET (secrets)
  */
@@ -145,11 +145,6 @@ async function getProducts(site, env) {
 // ---- POST /checkout -----------------------------------------------------------------
 // Only IDs and quantities come from the browser; Shopify prices the order from the company's catalog.
 async function checkout(siteKey, site, body, env) {
-  const reservationId = String(body.reservationId || "")
-    .replace(/[^A-Za-z0-9_-]/g, "")
-    .slice(0, 80);
-  if (!reservationId) throw new VisitorError("Missing reservation ID.");
-
   // Items: combine repeats, check quantities
   if (
     !Array.isArray(body.items) ||
@@ -198,8 +193,7 @@ async function checkout(siteKey, site, body, env) {
       paymentTermsTemplateId: site.paymentTerms,
       paymentSchedules: [{ issuedAt: new Date().toISOString() }],
     },
-    customAttributes: [{ key: "Reservation ID", value: reservationId }],
-    tags: ["kc-widget", `site-${siteKey}`, `res-${reservationId}`],
+    tags: ["kc-widget", `site-${siteKey}`],
   };
   if (site.company) {
     const { companyId, locationId, contactId } = site.company;

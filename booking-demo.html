@@ -62,7 +62,7 @@
 </style>
 </head>
 <body>
-  <div class="note">Demo booking page (fictional venue, test company "Everest Footwear Store"). Bookings are not real, but picked Kick Culture items create a real unpaid test order in Shopify.</div>
+  <div class="note">Demo booking page (fictional venue, test company "Harbour Lights Rooftop"). Bookings are not real, but picked Kick Culture items create a real unpaid test order in Shopify.</div>
 
   <header>
     <h1>Join us at Skyline - Kathmandu</h1>
@@ -205,7 +205,8 @@ function draw(error = '') {
     stepEl.innerHTML = `
       <h3 class="step-title">Enhance your reservation</h3>
       <div class="step step-addons">
-        <div data-kc-list data-site="everest"></div>
+        <!-- Kick Culture widget: shows this event's items -->
+        <div data-kc-list data-site="harbour-lights"></div>
       </div>
       <div class="actions"><button type="button" class="btn btn-ghost" id="skip">Skip</button><button type="button" class="btn" id="next">Continue</button></div>`;
     document.getElementById('skip').onclick = document.getElementById('next').onclick = () => { step = 3; draw(); };
@@ -248,15 +249,17 @@ function submitReservation() {
   booking.reservationId = 'DEMO-' + Date.now().toString(36).toUpperCase();
   step = 4;
   draw();
-  onReservationCreated(booking);
+  onReservationCreated();
 }
 
 // The booking platform's "reservation created" step: Kick Culture order for any picked items
 // (no items picked → no order)
-function onReservationCreated(b) {
-  KCWidget.placeOrder({ reservationId: b.reservationId });
+function onReservationCreated() {
+  // Kick Culture widget: places the order for the picked items
+  KCWidget.placeOrder();
 }
 </script>
+<!-- Kick Culture widget script -->
 <script src="kc-company-list.js"></script>
 </body>
 </html>

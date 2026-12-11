@@ -1,6 +1,6 @@
 // Which websites can use the widget, whose prices they show, and who their orders are for.
 //
-// - Key (e.g. "everest") is the site key used in the snippet: data-site="everest".
+// - Key (e.g. "harbour-lights") is the site key used in the snippet: data-site="harbour-lights".
 // - origins: the exact website addresses allowed to use this site key
 //   (scheme + domain, no path). Add e.g. http://localhost:8080 while testing locally.
 // - collection: the Shopify collection to list (its handle).
@@ -20,32 +20,49 @@
 
 export const COUNTRY = "NP";
 
+// The events every restaurant below offers (see the booking demo)
+const EVENTS = {
+  "sunset-dinner": "sunset-dinner",
+  "private-dining-room": "private-dining-room",
+  "express-lunch": "express-lunch",
+};
+
 export const SITES = {
-  everest: {
-    name: "Everest Footwear Store",
+  "harbour-lights": {
+    name: "Harbour Lights Rooftop",
     origins: ["https://pramodmaharjan.github.io", "http://localhost:8080"], // localhost: local testing only
     collection: "best-sellers",
-    events: {
-      "sunset-dinner": "sunset-dinner",
-      "private-dining-room": "private-dining-room",
-      "express-lunch": "express-lunch",
-    },
+    events: EVENTS,
     company: {
-      locationId: "gid://shopify/CompanyLocation/25475186853", // Everest Footwear Store (TEST), Kathmandu
-      companyId: "gid://shopify/Company/23214882981",
-      contactId: "gid://shopify/CompanyContact/2913140901", // 05pramod07@gmail.com
+      locationId: "gid://shopify/CompanyLocation/25749880997", // Harbour Lights Rooftop (TEST), Sydney
+      companyId: "gid://shopify/Company/23450812581",
+      contactId: "gid://shopify/CompanyContact/3132915877", // Olivia Bennett
     },
     paymentTerms: "gid://shopify/PaymentTermsTemplate/4", // Net 30
   },
 
-  pokhara: {
-    name: "Pokhara Sports Mart",
+  "yarra-ember": {
+    name: "Yarra Ember Kitchen",
     origins: ["https://pramodmaharjan.github.io"],
     collection: "best-sellers",
+    events: EVENTS,
     company: {
-      locationId: "gid://shopify/CompanyLocation/25475219621", // Pokhara Sports Mart (TEST), Pokhara
-      companyId: "gid://shopify/Company/23214915749",
-      contactId: "gid://shopify/CompanyContact/2913173669", // pramod.maharjan.np@gmail.com
+      locationId: "gid://shopify/CompanyLocation/25749913765", // Yarra Ember Kitchen (TEST), Melbourne
+      companyId: "gid://shopify/Company/23450845349",
+      contactId: "gid://shopify/CompanyContact/3132948645", // Liam Nguyen
+    },
+    paymentTerms: "gid://shopify/PaymentTermsTemplate/4", // Net 30
+  },
+
+  "riverside-sunset": {
+    name: "Riverside Sunset Terrace",
+    origins: ["https://pramodmaharjan.github.io"],
+    collection: "best-sellers",
+    events: EVENTS,
+    company: {
+      locationId: "gid://shopify/CompanyLocation/25749946533", // Riverside Sunset Terrace (TEST), Brisbane
+      companyId: "gid://shopify/Company/23450878117",
+      contactId: "gid://shopify/CompanyContact/3132981413", // Chloe Walker
     },
     paymentTerms: "gid://shopify/PaymentTermsTemplate/4", // Net 30
   },

@@ -5,7 +5,7 @@
  * after the booking is saved, the page places the Shopify order for the picks.
  *
  *   <script src="https://pramodmaharjan.github.io/kc-widgets/kc-company-list.js"></script>
- *   <div data-kc-list data-site="everest"></div>
+ *   <div data-kc-list data-site="everest" data-event="sunset-dinner"></div>   (data-event optional)
  *
  *   KCWidget.placeOrder({ reservationId });
  *   // → { orderNumber, total, currency }  or  { skipped: true }  or  { error }
@@ -21,18 +21,21 @@
   // a booking pop-up redrawing its steps (e.g. Back / Continue).
   const picks = new Map();
   let site = '';
+  let event = ''; // optional: the event's own collection, e.g. sunset-dinner
   let redraw = () => {};
+  const query = () => new URLSearchParams({ site, event }).toString();
 
   // ---- The list -------------------------------------------------------------------------
   async function mount(el) {
     site = el.dataset.site || '';
+    event = el.dataset.event || '';
     el.innerHTML = '<div class="kcx"><p class="kcx-note">Loading…</p></div>';
     const root = el.firstElementChild;
 
     // 1. Items and the company's prices from the Worker
     let data;
     try {
-      const r = await fetch(`${API_URL}/products?site=${encodeURIComponent(site)}`);
+      const r = await fetch(`${API_URL}/products?${query()}`);
       data = await r.json();
       if (!r.ok) throw new Error(data.error);
     } catch (err) {
@@ -121,7 +124,7 @@
     async placeOrder({ reservationId } = {}) {
       if (!picks.size) return { skipped: true };
       try {
-        const r = await fetch(`${API_URL}/checkout?site=${encodeURIComponent(site)}`, {
+        const r = await fetch(`${API_URL}/checkout?${query()}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           // IDs and quantities only: Shopify applies the company's prices

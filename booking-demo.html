@@ -9,22 +9,21 @@
   * { box-sizing: border-box; }
   body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #f6f5f2; }
   .note { background: var(--navy); color: #fff; font-size: 13px; text-align: center; padding: 8px 16px; }
-  header { max-width: 960px; margin: 0 auto; padding: 32px 16px 8px; }
-  header h1 { margin: 0 0 4px; font-size: 32px; }
-  header p { margin: 0; color: var(--muted); }
-  main { max-width: 960px; margin: 0 auto; padding: 16px; display: grid; gap: 20px; }
+  header { max-width: 1240px; margin: 0 auto; padding: 56px 16px 24px; text-align: center; }
+  header h1 { margin: 0; font-size: 44px; font-weight: 300; }
+  main { max-width: 1240px; margin: 0 auto; padding: 16px 16px 64px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 48px; }
 
-  /* Event cards */
-  .event { display: grid; grid-template-columns: 220px 1fr; background: #fff; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
-  .event .pic { min-height: 170px; }
-  .event .body { padding: 20px 22px; display: flex; flex-direction: column; gap: 6px; }
-  .event h2 { margin: 0; font-size: 22px; }
-  .event .meta { color: var(--muted); font-size: 14px; }
-  .event .body p { margin: 4px 0 10px; }
-  .pic-lunch { background: linear-gradient(135deg, #f6d365, #fda085); }
-  .pic-dinner { background: linear-gradient(135deg, #30336b, #130f40); }
-  .pic-sunset { background: linear-gradient(135deg, #ff7e5f, #6a3093); }
-  @media (max-width: 640px) { .event { grid-template-columns: 1fr; } .event .pic { min-height: 120px; } }
+  /* Experience cards */
+  .event { display: flex; flex-direction: column; background: #fff; border-radius: 6px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+  .event img { width: 100%; aspect-ratio: 2 / 1.05; object-fit: cover; display: block; }
+  .event .body { padding: 24px 30px 30px; display: flex; flex-direction: column; flex: 1; }
+  .event h2 { margin: 0 0 8px; font-size: 24px; font-weight: 500; }
+  .event .meta { color: var(--muted); font-size: 15px; min-height: 22px; }
+  .event .body p { margin: 18px 0 28px; font-size: 18px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .details { margin-top: auto; align-self: flex-start; padding: 0; border: 0; background: none; color: var(--gold); font: inherit; font-size: 19px; font-weight: 700; cursor: pointer; }
+  .details:hover { text-decoration: underline; }
+  @media (max-width: 1000px) { main { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; } }
+  @media (max-width: 640px) { main { grid-template-columns: 1fr; } header h1 { font-size: 32px; } }
 
   .btn { align-self: flex-start; padding: 11px 20px; border: 0; border-radius: 8px; background: var(--gold); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
   .btn:disabled { opacity: .45; cursor: not-allowed; }
@@ -66,8 +65,7 @@
   <div class="note">Demo booking page (fictional venue, test company "Everest Footwear Store"). Bookings are not real, but picked Kick Culture items create a real unpaid test order in Shopify.</div>
 
   <header>
-    <h1>Skyline Kathmandu</h1>
-    <p>Choose an experience and book your table.</p>
+    <h1>Join us at Skyline - Kathmandu</h1>
   </header>
 
   <main id="events"></main>
@@ -87,25 +85,34 @@
 
 <script>
 // ---- Experiences (would come from the booking platform) -------------------------
+// id = the event's Kick Culture collection (worker/src/sites.js → events)
+// Photos: Unsplash (Lilian Do Khac, Romain Gal, Clay Banks), free under the Unsplash License
+const IMG = (id) => `https://images.unsplash.com/photo-${id}?w=900&q=75&fm=jpg`;
 const EVENTS = [
-  { id: 'lunch', name: 'Lunch', pic: 'pic-lunch', meta: 'Daily · 12:00 – 14:30', text: 'A relaxed midday menu with views over the valley.',
-    times: ['12:00', '12:30', '13:00', '13:30', '14:00', '14:30'] },
-  { id: 'dinner', name: 'Dinner', pic: 'pic-dinner', meta: 'Daily · 17:00 – 21:00', text: 'Our signature evening menu, three courses.',
-    times: ['17:00', '17:30', '18:00', '18:30', '19:00', '20:00', '21:00'] },
-  { id: 'sunset-dinner', name: 'Sunset Dinner', pic: 'pic-sunset', meta: 'Fri – Sun · 18:00', text: 'A set menu timed with the sunset, with a welcome drink.',
-    times: ['18:00'] }
+  { id: 'sunset-dinner', name: 'Sunset Dinner at Skyline', meta: 'NPR 6,500',
+    img: IMG('1750353425450-36c190bfd7aa'), alt: 'Candlelit dinner table at sunset',
+    text: 'Watch the sun sink behind the Himalayas from level 12 of Skyline Kathmandu. For NPR 6,500 per person, enjoy a three-course menu and a welcome drink.',
+    times: ['17:30', '18:00', '18:30'] },
+  { id: 'private-dining-room', name: 'The Private Dining Room on Level 12', meta: 'Minimum spend required',
+    img: IMG('1778694277039-5cbf0b9a1fcf'), alt: 'Friends sharing a candlelit dinner at a long table',
+    text: 'Suspended above the glittering valley, our glass-walled Private Dining Room seats up to 16 guests for celebrations and gatherings.',
+    times: ['18:00', '19:00', '20:00'] },
+  { id: 'express-lunch', name: 'Express Lunch at Skyline', meta: '',
+    img: IMG('1696986293936-d8d080a88f50'), alt: 'Bright dining room with tall windows',
+    text: 'Elevate your lunchtime at Skyline with a 60-minute selected Express Lunch, where two courses are served with a view.',
+    times: ['12:00', '12:30', '13:00', '13:30'] }
 ];
 
 // ---- Event list ----------------------------------------------------------------------
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 document.getElementById('events').innerHTML = EVENTS.map((e) => `
   <article class="event">
-    <div class="pic ${e.pic}" role="img" aria-label=""></div>
+    <img src="${e.img}" alt="${esc(e.alt)}" loading="lazy">
     <div class="body">
       <h2>${esc(e.name)}</h2>
       <div class="meta">${esc(e.meta)}</div>
       <p>${esc(e.text)}</p>
-      <button type="button" class="btn" data-book="${e.id}">Book</button>
+      <button type="button" class="details" data-book="${e.id}">View Details</button>
     </div>
   </article>`).join('');
 
@@ -189,11 +196,11 @@ function draw(error = '') {
   }
 
   if (step === 2) {
-    // The Kick Culture widget: shows the venue's items at its prices
+    // The Kick Culture widget: this experience's items at the venue's prices
     stepEl.innerHTML = `
       <h3 class="step-title">Enhance your reservation</h3>
       <div class="step step-addons">
-        <div data-kc-list data-site="everest"></div>
+        <div data-kc-list data-site="everest" data-event="${esc(b.event.id)}"></div>
       </div>
       <div class="actions"><button type="button" class="btn btn-ghost" id="skip">Skip</button><button type="button" class="btn" id="next">Continue</button></div>`;
     document.getElementById('skip').onclick = document.getElementById('next').onclick = () => { step = 3; draw(); };

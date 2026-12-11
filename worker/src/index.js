@@ -1,15 +1,16 @@
 /**
  * Kick Culture widget API (Cloudflare Worker)
  *
- *   GET  /products?site=everest  →  the site's items at its company's prices
- *   POST /checkout?site=everest  →  unpaid Shopify order for the company, once per reservation
+ *   GET  /products?site=everest&event=sunset-dinner  →  the event's items at the company's prices
+ *   POST /checkout?site=everest&event=sunset-dinner  →  unpaid Shopify order for the company
+ *        (event is optional: without it, or if unknown, the site's default collection is used)
  *        body: { reservationId, items: [{ variantId, quantity }] }
  *
  * Cloudflare settings: SHOP (wrangler.toml), SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET (secrets)
  */
-import { SITES, COUNTRY } from './sites.js';
+import { SITES, COUNTRY } from "./sites.js";
 
-const SHOPIFY_API = '2026-10';
+const SHOPIFY_API = "2026-10";
 const MAX_QTY = 99;
 
 // ---- Shopify queries ------------------------------------------------------------------
@@ -23,7 +24,6 @@ const PRODUCTS = `query ($handle: String!, $pub: ContextualPublicationContext!, 
     } }
   }
 }`;
-const FIND_ORDER = `query ($q: String!) { draftOrders(first: 1, query: $q) { nodes { id name status totalPriceSet { shopMoney { amount currencyCode } } } } }`;
 const CREATE = `mutation ($input: DraftOrderInput!) { draftOrderCreate(input: $input) { draftOrder { id } userErrors { message } } }`;
 const COMPLETE = `mutation ($id: ID!) { draftOrderComplete(id: $id) { draftOrder { id name status totalPriceSet { shopMoney { amount currencyCode } } } userErrors { message } } }`;
 const DELETE = `mutation ($id: ID!) { draftOrderDelete(input: { id: $id }) { userErrors { message } } }`;
@@ -36,123 +36,195 @@ class VisitorError extends Error {}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const origin = request.headers.get('Origin') || '';
-    const siteKey = url.searchParams.get('site') || '';
-    const site = Object.hasOwn(SITES, siteKey) ? SITES[siteKey] : null;
+    const origin = request.headers.get("Origin") || "";
+    const siteKey = url.searchParams.get("site") || "";
+    let site = Object.hasOwn(SITES, siteKey) ? SITES[siteKey] : null;
+    const event = url.searchParams.get("event") || "";
     const route = `${request.method} ${url.pathname}`;
 
-    if (!['GET /products', 'POST /checkout', 'OPTIONS /checkout'].includes(route)) return reply({ error: 'Not found.' }, 404);
-    if (!site) return reply({ error: 'Unknown site.' }, 404);
-    if (!site.origins.includes(origin)) return reply({ error: 'This website is not allowed to use this widget.' }, 403);
-    if (request.method === 'OPTIONS') return reply(null, 204, origin); // browser's permission check before a JSON POST
+    if (
+      !["GET /products", "POST /checkout", "OPTIONS /checkout"].includes(route)
+    )
+      return reply({ error: "Not found." }, 404);
+    if (!site) return reply({ error: "Unknown site." }, 404);
+    if (!site.origins.includes(origin))
+      return reply(
+        { error: "This website is not allowed to use this widget." },
+        403,
+      );
+    if (request.method === "OPTIONS") return reply(null, 204, origin); // browser's permission check before a JSON POST
+
+    // The event's own collection (e.g. sunset-dinner), else the site's default one
+    if (Object.hasOwn(site.events || {}, event))
+      site = { ...site, collection: site.events[event] };
 
     try {
-      const result = route === 'GET /products'
-        ? await getProducts(site, env)
-        : await checkout(siteKey, site, await request.json().catch(() => ({})), env);
+      const result =
+        route === "GET /products"
+          ? await getProducts(site, env)
+          : await checkout(
+              siteKey,
+              site,
+              await request.json().catch(() => ({})),
+              env,
+            );
       return reply(result, 200, origin);
     } catch (err) {
-      if (err instanceof VisitorError) return reply({ error: err.message }, 400, origin);
+      if (err instanceof VisitorError)
+        return reply({ error: err.message }, 400, origin);
       console.error(`${route} ${siteKey}: ${err.message}`);
-      return reply({ error: 'Something went wrong. Please try again.' }, 500, origin);
+      return reply(
+        { error: "Something went wrong. Please try again." },
+        500,
+        origin,
+      );
     }
-  }
+  },
 };
 
 // JSON reply that the site's own website may read (errors before the site is known: any page)
-function reply(data, status, origin = '*') {
+function reply(data, status, origin = "*") {
   return new Response(data === null ? null : JSON.stringify(data), {
     status,
     headers: {
-      'Content-Type': 'application/json',
-      'Access-Control-Allow-Origin': origin,
-      'Access-Control-Allow-Methods': 'GET, POST',
-      'Access-Control-Allow-Headers': 'Content-Type',
-      Vary: 'Origin'
-    }
+      "Content-Type": "application/json",
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Methods": "GET, POST",
+      "Access-Control-Allow-Headers": "Content-Type",
+      Vary: "Origin",
+    },
   });
 }
 
 // ---- GET /products ------------------------------------------------------------------
 async function getProducts(site, env) {
   const { collection } = site;
-  const context = site.company ? { companyLocationId: site.company.locationId } : { country: COUNTRY };
-  const nodes = (await shopify(env, PRODUCTS, { handle: collection, pub: context, price: context }))
-    .collectionByIdentifier?.products.nodes;
+  const context = site.company
+    ? { companyLocationId: site.company.locationId }
+    : { country: COUNTRY };
+  const nodes = (
+    await shopify(env, PRODUCTS, {
+      handle: collection,
+      pub: context,
+      price: context,
+    })
+  ).collectionByIdentifier?.products.nodes;
   if (!nodes) throw new Error(`Collection "${collection}" not found`);
 
   const products = nodes
-    .filter((p) => p.status === 'ACTIVE' && p.publishedInContext) // only products in the company's catalog
+    .filter((p) => p.status === "ACTIVE" && p.publishedInContext)
     .map((p) => {
       const img = p.featuredMedia?.preview?.image;
       return {
         title: p.title,
-        description: (p.description || '').replace(/\s+/g, ' ').trim(),
+        description: (p.description || "").replace(/\s+/g, " ").trim(),
         image: img ? { url: img.url, alt: img.altText || p.title } : null,
         variants: p.variants.nodes
           .filter((v) => v.contextualPricing)
-          .map((v) => ({ id: v.id, title: v.title, price: v.contextualPricing.price.amount, available: v.availableForSale }))
+          .map((v) => ({
+            id: v.id,
+            title: v.title,
+            price: v.contextualPricing.price.amount,
+            available: v.availableForSale,
+          })),
       };
     })
     .filter((p) => p.variants.length);
 
-  return { currency: nodes[0]?.variants.nodes[0]?.contextualPricing?.price.currencyCode || 'NPR', products };
+  return {
+    currency:
+      nodes[0]?.variants.nodes[0]?.contextualPricing?.price.currencyCode ||
+      "NPR",
+    products,
+  };
 }
 
 // ---- POST /checkout -----------------------------------------------------------------
 // Only IDs and quantities come from the browser; Shopify prices the order from the company's catalog.
 async function checkout(siteKey, site, body, env) {
-  const reservationId = String(body.reservationId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80);
-  if (!reservationId) throw new VisitorError('Missing reservation ID.');
+  const reservationId = String(body.reservationId || "")
+    .replace(/[^A-Za-z0-9_-]/g, "")
+    .slice(0, 80);
+  if (!reservationId) throw new VisitorError("Missing reservation ID.");
 
   // Items: combine repeats, check quantities
-  if (!Array.isArray(body.items) || !body.items.length || body.items.length > 50) throw new VisitorError('No valid items selected.');
+  if (
+    !Array.isArray(body.items) ||
+    !body.items.length ||
+    body.items.length > 50
+  )
+    throw new VisitorError("No valid items selected.");
   const items = new Map();
   for (const { variantId, quantity } of body.items) {
-    if (typeof variantId !== 'string' || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QTY) {
-      throw new VisitorError('An item has an invalid quantity.');
+    if (
+      typeof variantId !== "string" ||
+      !Number.isInteger(quantity) ||
+      quantity < 1 ||
+      quantity > MAX_QTY
+    ) {
+      throw new VisitorError("An item has an invalid quantity.");
     }
-    items.set(variantId, Math.min(MAX_QTY, (items.get(variantId) || 0) + quantity));
+    items.set(
+      variantId,
+      Math.min(MAX_QTY, (items.get(variantId) || 0) + quantity),
+    );
   }
 
-  // 1. Same reservation again (e.g. page refreshed): return the existing order, never a second one
-  const tag = `res-${reservationId}`;
-  const existing = (await shopify(env, FIND_ORDER, { q: `tag:'${tag}'` })).draftOrders.nodes[0];
-  if (existing?.status === 'COMPLETED') return { ...(await result(env, existing)), existing: true };
-
-  // 2. Every item must be in the site's list, in the company's catalog, and in stock
-  const offered = new Map((await getProducts(site, env)).products
-    .flatMap((p) => p.variants.map((v) => [v.id, { ...v, product: p.title }])));
+  // 1. Every item must be in the site's list, in the company's catalog, and in stock
+  const { products } = await getProducts(site, env);
+  const variants = products.flatMap((p) =>
+    p.variants.map((v) => ({ ...v, product: p.title })),
+  );
   for (const id of items.keys()) {
-    const v = offered.get(id);
-    if (!v) throw new VisitorError('An item is no longer available. Please refresh the page.');
-    if (!v.available) throw new VisitorError(`${v.product} (${v.title}) is sold out.`);
+    const v = variants.find((v) => v.id === id);
+    if (!v)
+      throw new VisitorError(
+        "An item is no longer available. Please refresh the page.",
+      );
+    if (!v.available)
+      throw new VisitorError(`${v.product} (${v.title}) is sold out.`);
   }
 
-  // 3. Draft order for the company, on its payment terms (so it stays unpaid)
+  // 2. Draft order for the company, on its payment terms (so it stays unpaid)
   const input = {
-    lineItems: [...items].map(([variantId, quantity]) => ({ variantId, quantity })),
-    paymentTerms: { paymentTermsTemplateId: site.paymentTerms, paymentSchedules: [{ issuedAt: new Date().toISOString() }] },
-    customAttributes: [{ key: 'Reservation ID', value: reservationId }],
-    tags: ['kc-widget', `site-${siteKey}`, tag]
+    lineItems: [...items].map(([variantId, quantity]) => ({
+      variantId,
+      quantity,
+    })),
+    paymentTerms: {
+      paymentTermsTemplateId: site.paymentTerms,
+      paymentSchedules: [{ issuedAt: new Date().toISOString() }],
+    },
+    customAttributes: [{ key: "Reservation ID", value: reservationId }],
+    tags: ["kc-widget", `site-${siteKey}`, `res-${reservationId}`],
   };
   if (site.company) {
     const { companyId, locationId, contactId } = site.company;
-    input.purchasingEntity = { purchasingCompany: { companyId, companyLocationId: locationId, companyContactId: contactId } };
+    input.purchasingEntity = {
+      purchasingCompany: {
+        companyId,
+        companyLocationId: locationId,
+        companyContactId: contactId,
+      },
+    };
   }
   const created = (await shopify(env, CREATE, { input })).draftOrderCreate;
-  failOn(created.userErrors, 'create');
+  failOn(created.userErrors, "create");
   const draftId = created.draftOrder.id;
 
-  // 4. Complete it into an order. If that fails, delete the draft so failures don't pile up.
+  // 3. Complete it into an order. If that fails, delete the draft so failures don't pile up.
   let draft;
   try {
-    const completed = (await shopify(env, COMPLETE, { id: draftId })).draftOrderComplete;
-    failOn(completed.userErrors, 'complete');
+    const completed = (await shopify(env, COMPLETE, { id: draftId }))
+      .draftOrderComplete;
+    failOn(completed.userErrors, "complete");
     draft = completed.draftOrder;
-    if (draft?.status !== 'COMPLETED') throw new Error(`draft order complete: status ${draft?.status}`);
+    if (draft?.status !== "COMPLETED")
+      throw new Error(`draft order complete: status ${draft?.status}`);
   } catch (err) {
-    await shopify(env, DELETE, { id: draftId }).catch((e) => console.error(`delete draft: ${e.message}`));
+    await shopify(env, DELETE, { id: draftId }).catch((e) =>
+      console.error(`delete draft: ${e.message}`),
+    );
     throw err;
   }
 
@@ -164,7 +236,8 @@ async function checkout(siteKey, site, body, env) {
 async function result(env, draft) {
   let orderNumber = draft.name;
   try {
-    orderNumber = (await shopify(env, ORDER_NUMBER, { id: draft.id })).draftOrder.order.name;
+    orderNumber = (await shopify(env, ORDER_NUMBER, { id: draft.id }))
+      .draftOrder.order.name;
   } catch (err) {
     console.error(`order number: ${err.message}`);
   }
@@ -173,19 +246,29 @@ async function result(env, draft) {
 }
 
 function failOn(userErrors, step) {
-  if (userErrors?.length) throw new Error(`draft order ${step}: ${JSON.stringify(userErrors)}`);
+  if (userErrors?.length)
+    throw new Error(`draft order ${step}: ${JSON.stringify(userErrors)}`);
 }
 
 // ---- Shopify Admin API --------------------------------------------------------------
 async function shopify(env, query, variables) {
-  const res = await fetch(`https://${env.SHOP}.myshopify.com/admin/api/${SHOPIFY_API}/graphql.json`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Shopify-Access-Token': await getToken(env) },
-    body: JSON.stringify({ query, variables })
-  });
+  const res = await fetch(
+    `https://${env.SHOP}.myshopify.com/admin/api/${SHOPIFY_API}/graphql.json`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Shopify-Access-Token": await getToken(env),
+      },
+      body: JSON.stringify({ query, variables }),
+    },
+  );
   if (res.status === 401) token = null; // token no longer valid: get a new one next time
   const json = await res.json().catch(() => ({}));
-  if (!res.ok || json.errors) throw new Error(`Shopify (${res.status}): ${JSON.stringify(json.errors || json)}`);
+  if (!res.ok || json.errors)
+    throw new Error(
+      `Shopify (${res.status}): ${JSON.stringify(json.errors || json)}`,
+    );
   return json.data;
 }
 
@@ -194,12 +277,25 @@ let token = null;
 
 async function getToken(env) {
   if (token && token.expiresAt > Date.now() + 60_000) return token.value;
-  const res = await fetch(`https://${env.SHOP}.myshopify.com/admin/oauth/access_token`, {
-    method: 'POST',
-    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: env.SHOPIFY_CLIENT_ID, client_secret: env.SHOPIFY_CLIENT_SECRET })
-  });
+  const res = await fetch(
+    `https://${env.SHOP}.myshopify.com/admin/oauth/access_token`,
+    {
+      method: "POST",
+      body: new URLSearchParams({
+        grant_type: "client_credentials",
+        client_id: env.SHOPIFY_CLIENT_ID,
+        client_secret: env.SHOPIFY_CLIENT_SECRET,
+      }),
+    },
+  );
   const json = await res.json().catch(() => ({}));
-  if (!json.access_token) throw new Error(`Shopify token (${res.status}): ${json.error_description || json.error || 'no token'}`);
-  token = { value: json.access_token, expiresAt: Date.now() + (json.expires_in || 3600) * 1000 };
+  if (!json.access_token)
+    throw new Error(
+      `Shopify token (${res.status}): ${json.error_description || json.error || "no token"}`,
+    );
+  token = {
+    value: json.access_token,
+    expiresAt: Date.now() + (json.expires_in || 3600) * 1000,
+  };
   return token.value;
 }

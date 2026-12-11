@@ -8,7 +8,7 @@
  *   <div data-kc-list data-site="everest"></div>
  *
  *   The event's items show automatically when the page address names it
- *   (…/sunset-dinner-at-skyline-48552). Or set it: data-event="sunset-dinner".
+ *   (…/sunset-dinner-at-skyline-48552).
  *
  *   KCWidget.placeOrder({ reservationId });
  *   // → { orderNumber, total, currency }  or  { skipped: true }  or  { error }
@@ -24,16 +24,16 @@
   // a booking pop-up redrawing its steps (e.g. Back / Continue).
   const picks = new Map();
   let site = '';
-  let event = ''; // optional data-event; otherwise the Worker finds the event in the page path
-  let page = '';  // the page's path when the list was shown (no query string: it may hold guest details)
+  let page = ''; // the page's path when the list was shown; the Worker finds the event in it
   let redraw = () => {};
-  const query = () => new URLSearchParams({ site, event, page }).toString();
+  const query = () => new URLSearchParams({ site, page }).toString();
 
   // ---- The list -------------------------------------------------------------------------
   async function mount(el) {
     site = el.dataset.site || '';
-    event = el.dataset.event || '';
-    page = location.pathname + location.hash; // checkout reuses it, even if the address changes later
+    // Path and #… only: the query string may hold guest details. Checkout reuses it,
+    // even if the address changes later.
+    page = location.pathname + location.hash;
     el.innerHTML = '<div class="kcx"><p class="kcx-note">Loading…</p></div>';
     const root = el.firstElementChild;
 
